@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Pocket Agents：在手机上继续电脑上的 Claude Code、Codex、Antigravity CLI 和真实终端。开源免费，数据留在自己的电脑上。">
+  <title>Pocket Agents — 把电脑上的 AI 装进口袋</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
+</head>
+<body>
+  <!-- Shared line-icon sprite -->
+  <svg class="svg-sprite" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 18.5h4"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="14" rx="1.5"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M8 7c3 0 4 2 4 4v2c0 2 1 4 4 4h0"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3 2.6-5 5.5-5s5 2 5.5 5"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17 14c2 .6 3.2 2.4 3.5 5"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.2 3 7.4 7.5 9 4.5-1.6 7.5-4.8 7.5-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l1.8-1.8a5 5 0 0 0-7.1-7.1L10.6 5"/><path d="M14 11a5 5 0 0 0-7.1 0l-1.8 1.8a5 5 0 0 0 7.1 7.1l1.2-1.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16h12l-1.5-2V9a4.5 4.5 0 0 0-9 0v5z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m8.5 12.5 6.8-6.8a3.2 3.2 0 0 1 4.5 4.5l-8 8a4.5 4.5 0 0 1-6.4-6.4l7.3-7.3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M4.9 6.9l2.8 2.8M16.3 14.3l2.8 2.8M3 12h4M17 12h4M4.9 17.1l2.8-2.8M16.3 9.7l2.8-2.8"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M5 8h14M15 4l4 4-4 4M19 16H5M9 12l-4 4 4 4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  </svg>
+
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="Pocket Agents 首页">
+        <img src="assets/icon.svg" alt="">
+        <span>Pocket Agents</span>
+      </a>
+      <nav class="nav-links" aria-label="页面导航">
+        <a href="#workspace">工作台</a>
+        <a href="#conversation">对话</a>
+        <a href="#collaboration">协作</a>
+        <a href="#features">全部功能</a>
+        <a href="#security">安全</a>
+        <a href="#download">下载</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-light btn-sm" href="https://github.com/KangWang42/remote-ai" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="btn btn-dark btn-sm" href="#download">获取 Pocket Agents</a>
+        <button class="menu-btn" type="button" aria-label="打开导航" aria-expanded="false" data-menu-button>
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="container mobile-menu" data-menu>
+      <a href="#workspace">工作台</a>
+      <a href="#conversation">对话</a>
+      <a href="#collaboration">协作</a>
+      <a href="#features">全部功能</a>
+      <a href="#security">安全</a>
+      <a href="#download">下载</a>
+      <a href="https://github.com/KangWang42/remote-ai" target="_blank" rel="noreferrer">GitHub 源码</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="hero-copy">
+          <h1>把电脑上的 AI，<br>装进口袋。</h1>
+          <p>在手机上继续 Claude Code、Codex 和真实终端。离开电脑，任务照常运行；需要确认时，点一下手机就行。</p>
+          <div class="hero-actions">
+            <a class="btn btn-dark" href="#download">获取 Pocket Agents</a>
+            <a class="btn btn-light" href="#features">查看全部功能</a>
+          </div>
+          <div class="hero-note">开源免费 · 数据留在电脑 · Windows / Linux / Android / iOS</div>
+        </div>
+
+        <div class="hero-stage">
+          <div class="browser-frame">
+            <div class="browser-bar" aria-hidden="true">
+              <span class="browser-dot"></span><span class="browser-dot"></span><span class="browser-dot"></span>
+              <span class="browser-url">pocket agents · 工作台</span>
+            </div>
+            <img src="assets/overview.png" alt="Pocket Agents 电脑总控台工作台界面">
+          </div>
+          <div class="phone-frame">
+            <img src="assets/mobile.png" alt="Pocket Agents 手机端工作台">
+          </div>
+        </div>
+
+        <div class="trust-row" aria-label="支持的工具">
+          <span>Claude Code</span>
+          <span>Codex</span>
+          <span>Antigravity CLI</span>
+          <span>真实终端</span>
+          <span>Git</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section soft">
+      <div class="container">
+        <div class="section-head center reveal">
+          <h2>离开电脑，也不离开工作。</h2>
+          <p>不是另开一个聊天窗口，而是直接接着电脑上的那段对话、那个终端、那个项目继续。</p>
+        </div>
+        <div class="card-grid">
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-chat"/></svg></div>
+            <h3>接着原来的对话</h3>
+            <p>继续电脑上的 Claude Code 和 Codex 会话，不用重新讲一遍背景，也不用把上下文复制来复制去。</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-check"/></svg></div>
+            <h3>随时批准，随时叫停</h3>
+            <p>看到每一步命令和输出；需要确认时点“允许”或“拒绝”，方向不对就停止这一轮。</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-terminal"/></svg></div>
+            <h3>真实终端，随身带着</h3>
+            <p>手机上是电脑的真实终端，两端共用画面和输入；也能查看项目文件和 Git 改动。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="workspace">
+      <div class="container">
+        <div class="feature-split">
+          <div class="feature-copy reveal">
+            <h3>工作台：先看到需要你的</h3>
+            <p>多台电脑、几十段对话，按状态排好。打开手机就知道哪里在等你。</p>
+            <ul class="check-list">
+              <li>多台电脑集中显示：<strong>待处理、运行中、已打开、今日活跃</strong></li>
+              <li>项目分组、搜索、置顶、已读与批量管理</li>
+              <li>右侧项目面板：改动、文件、Diff、Git 分支与终端</li>
+              <li>电脑端总控台同步提供相同能力</li>
+            </ul>
+          </div>
+          <div class="shot-frame reveal">
+            <img src="assets/overview.png" alt="工作台界面">
+            <div class="shot-caption">工作台 · 桌面总控台</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section soft" id="board">
+      <div class="container">
+        <div class="feature-split reverse">
+          <div class="feature-copy reveal">
+            <h3>并行看板：一屏掌握所有活跃对话</h3>
+            <p>把正在运行和已打开的对话铺在同一屏，像看值班表一样处理每一个需要你的时刻。</p>
+            <ul class="check-list">
+              <li>2 列 / 3 列自由切换</li>
+              <li>直接在卡片上允许、拒绝、继续追问</li>
+              <li>从最近对话一键加入看板</li>
+              <li>适合同时跑多个 AI 任务</li>
+            </ul>
+          </div>
+          <div class="shot-frame reveal">
+            <img src="assets/board.png" alt="并行看板界面">
+            <div class="shot-caption">并行看板 · 空状态与最近对话</div>
+          </div>
+        </div>
+      </div>
+    </section>    <section class="section" id="conversation">
+      <div class="container">
+        <div class="feature-split">
+          <div class="feature-copy reveal">
+            <h3>对话窗口：每一步都看得见</h3>
+            <p>Claude Code、Codex 桌面应用、Codex CLI 和 Antigravity CLI 在手机上统一成一个对话窗口。</p>
+            <ul class="check-list">
+              <li>执行中补充消息；排队消息可撤回</li>
+              <li>回答确认请求；允许一次或始终允许此规则（视工具支持）</li>
+              <li>停止回答、结束、接管、重开与换模型</li>
+              <li>长对话搜索、上下文压缩提示、附件提问</li>
+            </ul>
+          </div>
+          <div class="shot-frame reveal">
+            <img src="assets/thread.png" alt="对话窗口界面">
+            <div class="shot-caption">对话窗口 · 实时记录与输入框</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section soft" id="collaboration">
+      <div class="container">
+        <div class="section-head reveal">
+          <h2>多 AI 协作，让它们分工、写审、比稿。</h2>
+          <p>协作全部在电脑端执行，手机离开也照常进行。Claude Code、Codex 和 Antigravity CLI 可以在同一个项目里配合。</p>
+        </div>
+        <div class="flow-panel reveal" aria-label="协作流程示意">
+          <span class="flow-chip">任务</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-chip strong">领队 AI</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-chip">Claude Code</span>
+          <span class="flow-chip">Codex</span>
+          <span class="flow-chip">Antigravity CLI</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-chip">验收 / 合并</span>
+        </div>
+        <div class="card-grid">
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-users"/></svg></div>
+            <h3>分工协作</h3>
+            <p>领队 + 1–3 位成员，按专长和额度自动组队；能并行的部分同时做，有风险的改动交给另一位 AI 审阅。</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-search"/></svg></div>
+            <h3>写审协作</h3>
+            <p>先讨论再动手，或只读审查循环；领队先确定交付成品和验收依据，成员自行调查、实施和复测。</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-branch"/></svg></div>
+            <h3>并行比稿</h3>
+            <p>在独立 Git worktree 中生成多套方案，对比 diff 后任选一个合并，不污染主工作区。</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-play"/></svg></div>
+            <h3>子任务派发</h3>
+            <p><span class="inline-code">delegate_task</span> 把工作交给后台 AI，原对话继续做别的；完成后结果自动送回原对话。</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-spark"/></svg></div>
+            <h3>中途请教其他 AI</h3>
+            <p><span class="inline-code">ask_ai</span> 只读调用同一项目里的其他 AI 做交叉审查，参考实时额度且不改文件。</p>
+          </article>
+          <article class="card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-swap"/></svg></div>
+            <h3>交接与接力</h3>
+            <p>一键整理上下文交接给新对话；同时向多段对话提问；按一次 / 每天 / 间隔定时提问；一轮结束后自动转交。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="feature-split reverse">
+          <div class="feature-copy reveal">
+            <h3>真实终端与项目文件，都在一个地方</h3>
+            <p>需要逐键操作时打开终端；需要看代码和改动时打开项目面板。</p>
+            <ul class="check-list">
+              <li><strong>真实终端</strong>：输入命令、发送 Esc / Tab / Ctrl+C，回看输出，电脑与手机共用画面</li>
+              <li><strong>项目文件</strong>：查看代码、Markdown、Notebook、表格、PDF、图片、Word 和 PowerPoint</li>
+              <li><strong>上传与下载</strong>：单个文件上限 300 MB，同名不覆盖，不支持在线编辑或删除</li>
+              <li><strong>Git</strong>：逐文件查看改动、分支与 worktree、提交与审阅</li>
+            </ul>
+          </div>
+          <div class="terminal-card reveal" aria-label="终端示意">
+            <div class="terminal-bar"><i></i><i></i><i></i><span class="terminal-title">Pocket Agents · 终端</span></div>
+            <div class="terminal-body">
+              <div class="term-line term-prompt">$ codex</div>
+              <div class="term-line term-dim">正在读取项目上下文...</div>
+              <div class="term-line">→ 检查 src/components/App.tsx</div>
+              <div class="term-line">→ 运行 npm test</div>
+              <div class="term-line term-good">✓ 14 passed, 14 total</div>
+              <div class="term-line term-dim">等待你的下一步指令</div>
+              <div class="term-line term-prompt">▌</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section soft" id="connections">
+      <div class="container">
+        <div class="section-head reveal">
+          <h2>四种连接方式，按场景选。</h2>
+          <p>在同一个 Wi-Fi 下用局域网，外出用隧道或中转；敏感任务可以完全掌握在自己的网络里。</p>
+        </div>
+        <div class="mini-grid">
+          <article class="mini-card reveal">
+            <span class="mini-label">同一网络</span>
+            <h3>局域网</h3>
+            <p>延迟最低；首次运行按提示允许 Windows 防火墙访问。适合手机和电脑在同一个可信网络。</p>
+          </article>
+          <article class="mini-card reveal">
+            <span class="mini-label">无需注册</span>
+            <h3>公网隧道</h3>
+            <p>自动获得临时 HTTPS 地址，外出也能连；重启或退出后地址会变，重新扫码即可。</p>
+          </article>
+          <article class="mini-card reveal">
+            <span class="mini-label">开箱即用</span>
+            <h3>公共中转</h3>
+            <p>选择现成的线路，不需要自己部署；内容经中转服务器传输，敏感任务请谨慎使用。</p>
+          </article>
+          <article class="mini-card reveal">
+            <span class="mini-label">固定地址</span>
+            <h3>我的中转</h3>
+            <p>部署在自己的服务器上，地址固定、完全掌控；也可以配合 Tailscale 使用。</p>
+          </article>
+        </div>
+        <div class="arch-panel reveal">
+          <div class="arch-row">
+            <div class="arch-node"><strong>手机 App</strong><span>Android / iOS</span></div>
+            <span class="arch-arrow" aria-hidden="true">→</span>
+            <div class="arch-node"><strong>中转 Relay</strong><span>局域网 / 隧道 / 自建</span></div>
+            <span class="arch-arrow" aria-hidden="true">→</span>
+            <div class="arch-node"><strong>电脑端 Agent</strong><span>Windows / Linux</span></div>
+          </div>
+          <p class="arch-note">任务在电脑上运行；手机只是看进度、发消息、回答确认和打开终端。</p>
+        </div>
+      </div>
+    </section>    <section class="section" id="multi-computer">
+      <div class="container">
+        <div class="section-head reveal">
+          <h2>多台电脑，一个入口。</h2>
+          <p>每台电脑扫码一次，任务集中显示，项目按电脑列出在线状态。</p>
+        </div>
+        <div class="mini-grid">
+          <article class="mini-card reveal">
+            <span class="mini-label">多电脑</span>
+            <h3>扫码添加</h3>
+            <p>每台电脑各扫一次码；之后重启电脑或手机，不需要重复配对。</p>
+          </article>
+          <article class="mini-card reveal">
+            <span class="mini-label">远程管理</span>
+            <h3>远程设置</h3>
+            <p>在手机上切换连接线路、调整电脑端设置；线路切换失败时自动恢复原线路。</p>
+          </article>
+          <article class="mini-card reveal">
+            <span class="mini-label">远程更新</span>
+            <h3>检查并更新电脑端</h3>
+            <p>发现新版后由电脑下载、安装并重启；更新可能打断正在执行的任务，建议先等任务完成。</p>
+          </article>
+          <article class="mini-card reveal">
+            <span class="mini-label">UU 远程桌面</span>
+            <h3>远程桌面</h3>
+            <p>在“我的 → 已连接的电脑 → 管理 → 远程桌面”关联 UU 远程，按需打开 Windows / Mac 桌面或小窗；需 UU 4.42.0+。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section soft" id="features">
+      <div class="container">
+        <div class="section-head center reveal">
+          <h2>现在页面的全部功能。</h2>
+          <p>从工作台到终端，从多 AI 协作到文件与 Git，一页看完。</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-grid"/></svg><h3>工作台总览</h3><p>待处理、运行中、已打开、今日活跃，一屏看清。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-monitor"/></svg><h3>多电脑聚合</h3><p>多台电脑的任务集中显示，项目按电脑列出在线状态。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-board"/></svg><h3>并行看板</h3><p>2 / 3 列铺开活跃对话，卡片上直接批准与追问。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-chat"/></svg><h3>对话续写</h3><p>接着电脑上的 Claude Code、Codex 原对话继续。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-play"/></svg><h3>执行中补充</h3><p>AI 正在干活时也能补一句话，不必等它停下来。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-clock"/></svg><h3>排队消息</h3><p>消息逐条显示，交给对话前可以撤回。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-check"/></svg><h3>确认请求</h3><p>允许一次或始终允许此规则；手机和电脑谁先回答都可以。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-lock"/></svg><h3>停止 / 结束 / 接管</h3><p>停止当前回答、结束对话，或把独立 CLI 接管到手机终端。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-search"/></svg><h3>长对话搜索</h3><p>在很长的对话里定位消息、工具调用和输出。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-users"/></svg><h3>多 AI 协作</h3><p>分工、写审、并行比稿、讨论，领队统一验收。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-branch"/></svg><h3>写审与并行比稿</h3><p>独立 Git worktree 生成多套方案，对比 diff 后合并。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-spark"/></svg><h3>子任务派发</h3><p><span class="inline-code">delegate_task</span> 后台执行，完成后自动送回原对话。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-search"/></svg><h3>中途请教其他 AI</h3><p><span class="inline-code">ask_ai</span> 只读交叉审查，参考实时额度、不改文件。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-swap"/></svg><h3>交接 / 定时 / 接力</h3><p>一键交接上下文、同时提问、定时提问、自动转交。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-layers"/></svg><h3>对话整理</h3><p>标题、摘要、主题词、待跟进；可选手动或自动整理。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-terminal"/></svg><h3>真实终端</h3><p>输入命令、Esc / Tab / Ctrl+C、回看输出，两端共用。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-file"/></svg><h3>项目文件</h3><p>代码、Markdown、Notebook、表格、PDF、图片、Word、PPT。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-link"/></svg><h3>上传与下载</h3><p>单个文件上限 300 MB，同名不覆盖，不支持在线编辑或删除。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-branch"/></svg><h3>Git 改动 / worktree</h3><p>逐文件查看 diff、分支、worktree，提交与审阅。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-globe"/></svg><h3>四种连接方式</h3><p>局域网、公网隧道、公共中转、我的中转，按场景切换。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-monitor"/></svg><h3>多电脑管理</h3><p>版本、在线状态、远程设置、远程更新与 UU 远程桌面。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-bell"/></svg><h3>提醒与批量</h3><p>任务等待确认或完成时提醒；长按多选批量继续 / 结束。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-paperclip"/></svg><h3>附件提问</h3><p>每条消息最多 4 个附件，每个上限 20 MiB；图片和文件可点开。</p></article>
+          <article class="feature-card reveal"><svg class="icon"><use href="#i-layers"/></svg><h3>外观与主题</h3><p>多套主题、浅色 / 深色 / 跟随系统；字体、字号、行距可调。</p></article>
+        </div>
+      </div>
+    </section>    <section class="section" id="appearance">
+      <div class="container">
+        <div class="feature-split">
+          <div class="feature-copy reveal">
+            <h3>简洁外观，完整统计。</h3>
+            <p>默认简洁风格，支持多套主题；统计只读取数字、日期和文件夹名称，不读取对话内容。</p>
+            <ul class="check-list">
+              <li>多套主题、浅色 / 深色 / 跟随系统</li>
+              <li>终端配色、字体、字号、行距可调</li>
+              <li>今日提问、对话、工作时长、首次响应</li>
+              <li>近 7 天 / 30 天合计与每日柱状图</li>
+            </ul>
+          </div>
+          <div class="shot-frame reveal">
+            <img src="assets/settings.png" alt="Pocket Agents 设置与外观界面">
+            <div class="shot-caption">设置 · 外观与主题</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dark-section" id="security">
+      <div class="container">
+        <div class="section-head reveal">
+          <h2>你的任务和数据，<br>留在你的电脑上。</h2>
+          <p>Pocket Agents 不设账号体系，不收集使用统计，也不托管模型账号。连接地址和密码具有远程操作权限，请妥善保管。</p>
+        </div>
+        <div class="dark-grid">
+          <article class="dark-card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-lock"/></svg></div>
+            <h3>本地优先</h3>
+            <p>任务、文件、对话记录和密钥都保存在自己的电脑上；中转不持久保存内容，只保留终端最近画面用于重连恢复。</p>
+          </article>
+          <article class="dark-card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-shield"/></svg></div>
+            <h3>HTTPS / WSS 传输</h3>
+            <p>外网连接走 HTTPS / WSS；访问密码只用于换登录 token，密码用 DPAPI / Keystore 保存在本机。</p>
+          </article>
+          <article class="dark-card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-check"/></svg></div>
+            <h3>访问控制</h3>
+            <p>Windows 密码用 DPAPI 加密保存，登录失败次数有限制；可以随时关闭“允许手机访问”，立即阻止远程操作。</p>
+          </article>
+          <article class="dark-card reveal">
+            <div class="card-icon"><svg class="icon"><use href="#i-spark"/></svg></div>
+            <h3>开源透明</h3>
+            <p>MIT 许可，代码公开；钩子只改本程序的条目并保留备份，关闭“手机处理电脑上的对话”时会移除本程序的钩子。</p>
+          </article>
+        </div>
+        <div class="dark-note reveal">
+          当前桌面与手机经典连接默认不是端到端加密；公共中转的运营者在技术上能够看到经过服务器的内容。敏感任务请使用可信局域网或自己的中转。项目列表不是安全沙箱，终端拥有当前电脑用户的权限。
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="container">
+        <div class="section-head center reveal">
+          <h2>三步开始。</h2>
+          <p>下载电脑端和手机 App，扫码配对，然后就可以在手机上接着工作。</p>
+        </div>
+
+        <div class="steps">
+          <article class="step reveal">
+            <div class="step-num">1</div>
+            <h3>安装电脑端，选择连接方式</h3>
+            <p>打开 Pocket Agents，在“连接”页选择局域网、公网隧道、公共中转或我的中转，等二维码出现。</p>
+          </article>
+          <article class="step reveal">
+            <div class="step-num">2</div>
+            <h3>手机扫码</h3>
+            <p>Android 点“扫码添加电脑”，iPhone 点“扫码连接电脑”；扫一次即可，之后重启不用重复配对。</p>
+          </article>
+          <article class="step reveal">
+            <div class="step-num">3</div>
+            <h3>添加项目（可选）</h3>
+            <p>要从手机新建对话、查看或上传项目文件，在电脑端“项目”页或手机上添加文件夹。</p>
+          </article>
+        </div>
+
+        <div class="platform-grid">
+          <article class="platform-card reveal">
+            <span class="platform-tag">Windows 10 / 11 · 64 位</span>
+            <h3>Windows 电脑端</h3>
+            <p><code>RemoteCli-Setup-x.y.z.exe</code>，安装到当前用户目录，无需管理员权限。安装包暂无发布者签名，系统可能提示“未知发布者”。</p>
+          </article>
+          <article class="platform-card reveal">
+            <span class="platform-tag">Android 8.0+</span>
+            <h3>Android App</h3>
+            <p><code>RemoteCli-Android.apk</code>，固定签名密钥以支持覆盖更新；首次安装需允许对应来源安装应用。</p>
+          </article>
+          <article class="platform-card reveal">
+            <span class="platform-tag">iOS 16.0+</span>
+            <h3>iPhone App</h3>
+            <p><code>RemoteCli-iOS.ipa</code> 为未签名包，需通过 AltStore、SideStore 等工具签名安装。</p>
+          </article>
+          <article class="platform-card reveal">
+            <span class="platform-tag">Ubuntu / Linux</span>
+            <h3>Linux 电脑端</h3>
+            <p>Python 3.9+ 与 systemd，后台服务运行；支持终端、Claude Code、Codex、OpenCode、Qoder、Cline、Pi，安装脚本一条命令完成。</p>
+          </article>
+        </div>
+
+        <div class="download-panel reveal">
+          <div>
+            <h3>开源免费，MIT License。</h3>
+            <p>源码、发布包和完整使用说明都在 GitHub。没有账号，没有订阅，没有使用统计。</p>
+          </div>
+          <div class="download-actions">
+            <a class="btn btn-dark" href="https://github.com/KangWang42/remote-ai/releases/latest" target="_blank" rel="noreferrer">下载最新版本</a>
+            <a class="btn btn-light" href="https://github.com/KangWang42/remote-ai" target="_blank" rel="noreferrer">查看 GitHub 源码</a>
+            <a class="btn btn-light" href="../README.md">本地 README</a>
+          </div>
+        </div>
+        <p class="fine-print reveal">
+          暂无 macOS 电脑端；界面目前为中文；每台电脑最多同时运行 16 个终端和对话；任务提醒约每 10 秒检查一次，不是服务器推送；上传、下载单个文件上限 300 MB；同名文件不覆盖，不支持在线编辑或删除。不同工具的能力会随版本、连接和进程归属变化，窗口会直接显示不能操作的原因。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="brand" href="#top">
+            <img src="assets/icon.svg" alt="">
+            <span>Pocket Agents</span>
+          </a>
+          <p>把电脑上的 AI 装进口袋。开源免费，数据留在自己的电脑上。</p>
+        </div>
+        <nav class="footer-links" aria-label="页脚导航">
+          <a href="#workspace">工作台</a>
+          <a href="#conversation">对话</a>
+          <a href="#collaboration">协作</a>
+          <a href="#features">全部功能</a>
+          <a href="#security">安全</a>
+          <a href="#download">下载</a>
+          <a href="https://github.com/KangWang42/remote-ai" target="_blank" rel="noreferrer">GitHub</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>Pocket Agents · 开源免费 · MIT License</span>
+        <span>基于 Remote AI 开源项目重构界面与品牌 · 本页为本地产品宣传页，界面截图来自当前版本。</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

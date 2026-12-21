@@ -1,0 +1,996 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import * as act from '../runtime/actions';
+import { terminalEmbedUrl } from '../runtime/api';
+import { chatOutbox, usePending } from '../runtime/chatOutbox';
+import { buildConversationOutline } from '../runtime/composerHelpers';
+import { normalizeMs } from '../runtime/time';
+import { canAutoTakeOver, canReopen, canRestart, canSay, canStop, canTakeOver, type Thread } from '../runtime/threads';
+import { useConversation } from '../runtime/useConversation';
+import { modalOpen } from '../runtime/useModal';
+import { consoleDraftStore } from '../runtime/uiPrimitives';
+import { toolBadgeStyle, toolLabel, toolMeta, type ChatMessageItem, type DeviceInfo } from '../runtime/types';
+import { BranchMenu } from './BranchMenu';
+import { Composer } from './Composer';
+import { PagedGrid } from './PagedGrid';
+import { Dots } from './Sidebar';
+import { VirtualTimeline } from './VirtualTimeline';
+import { ToolSwitch, type PendingSwitch } from './ToolSwitch';
+import { RunStatus, workingLabel } from './RunStatus';
+
+export type ActivityLevel = 'all' | 'key' | 'compact' | 'zen';
+
+const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
+  all: '全部',
+  key: '关键',
+  compact: '精简',
+  zen: '仅对话',
+};
+
+function filterByActivity(messages: ChatMessageItem[], level: ActivityLevel): ChatMessageItem[] {
+  if (level === 'all') return messages;
+  return messages.filter((m) => {
+    if (m.role === 'user' || m.role === 'assistant' || m.role === 'ask' || m.role === 'error' || m.role === 'switch') {
+      return true;
+    }
+    if (level === 'zen') return false;
+    if (level === 'compact') return m.role === 'task';
+    // 'key': keep tasks, running/error tools, and relayed subagent notes; hide quiet done thoughts/notes.
+    if (m.role === 'thought') return false;
+    if (m.role === 'tool') return m.status === 'running' || m.status === 'error';
+    return true;
+  });
+}
+
+interface Props {
+  thread: Thread;
+  /** Child subagent threads spawned by this conversation (`terminal.parent === thread.terminal.id`). */
+  childTasks?: Thread[];
+  features: string[];
+  device: DeviceInfo | null;
+  inspectorOpen: boolean;
+  terminalOpen: boolean;
+  insert?: { nonce: number; text: string; mode?: 'cite' | 'return' } | null;
+  split?: boolean;
+  onBackToList?: () => void;
+  onDraftDirtyChange?: (dirty: boolean) => void;
+  onTurnSettled?: () => void;
+  onMenu: (e: MouseEvent) => void;
+  onReopen: (to: 'chat' | 'screen') => Promise<void>;
+  onRestart?: () => Promise<void>;
+  onTakeOver: (text?: string) => Promise<void>;
+  /** True when another open conversation can receive a forwarded summary from this thread. */
+  canForward?: boolean;
+  onHandOff: () => void;
+  /** The conversation was handed over in-place to another AI (from the composer switcher): its new terminal. */
+  onHandedTo: (terminal: string) => void;
+  /** Opens the conversation of a task this one gave out. */
+  onOpenTerminal: (terminal: string) => void;
+  onOpenFiles: () => void;
+  onToggleInspector: () => void;
+  onToggleTerminal: () => void;
+  onCloseSplit?: () => void;
+  onChanged: () => void;
+  onModelReplacement: (terminal: string) => void;
+}
+
+/** One conversation: what was said and done in it, and saying more, however it runs now. */
+export function ThreadView(p: Props) {
+  const t = p.thread;
+  const conv = useConversation(t);
+  const pending = usePending(t.terminal?.id || '', conv.messages);
+  const queued = t.record?.queued || [];
+  const livePhase = t.runtime === 'chat' ? conv.phase : null;
+  const phase =
+    t.runtime === 'idle'
+      ? t.needs === 'failed'
+        ? 'failed'
+        : 'ended'
+      : livePhase?.state ||
+        (t.needs === 'confirm' ? 'confirm' : t.terminal?.state === 'starting' ? 'starting' : t.busy ? 'busy' : 'idle');
+  const since = normalizeMs(t.runtime === 'elsewhere' ? conv.asked : livePhase?.at || t.terminal?.phase_at);
+  const working = phase === 'busy';
+
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>('all');
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const [jump, setJump] = useState<{ index: number; nonce: number } | null>(null);
+  const [switching, setSwitching] = useState('');
+  const [restarting, setRestarting] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [stoppingNow, setStoppingNow] = useState(false);
+  const [flushingNow, setFlushingNow] = useState(false);
+  const [recallInsert, setRecallInsert] = useState<{ nonce: number; text: string; mode?: 'cite' | 'return' } | null>(null);
+  const [editingPending, setEditingPending] = useState<{ id: string; text: string; pictures: string[]; group: 'waiting' | 'paused' } | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<PendingSwitch | null>(null);
+  const [workerDockOpen, setWorkerDockOpen] = useState(false);
+  const owner = useRef<HTMLElement>(null);
+  const searchBox = useRef<HTMLInputElement | null>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const outlineButton = useRef<HTMLButtonElement>(null);
+  const prevPhaseRef = useRef(phase);
+
+  const waitingPending = pending.filter((m) => m.state === 'waiting');
+  const pausedPending = pending.filter((m) => m.state === 'paused');
+  const inflightPending = pending.filter((m) => m.state === 'sending' || m.state === 'sent' || m.state === 'unknown');
+  const composerInsert = useMemo(() => {
+    if (!p.insert) return recallInsert;
+    if (!recallInsert) return p.insert;
+    return recallInsert.nonce > p.insert.nonce ? recallInsert : p.insert;
+  }, [p.insert, recallInsert]);
+
+  useEffect(() => {
+    setSearching(false);
+    setOutlineOpen(false);
+    setActivityLevel('all');
+    setQuery('');
+    setProblem('');
+    setStoppingNow(false);
+    setRecallInsert(null);
+    setEditingPending(null);
+    setPendingSwitch(null);
+    setWorkerDockOpen(false);
+  }, [t.key]);
+
+  // Notify parent (e.g. ChangesPanel auto-refresh) when a live turn finishes.
+  useEffect(() => {
+    const prev = prevPhaseRef.current;
+    prevPhaseRef.current = phase;
+    if ((prev === 'busy' || prev === 'starting') && (phase === 'idle' || phase === 'ended')) {
+      p.onTurnSettled?.();
+    }
+    if (phase === 'idle' || phase === 'ended' || phase === 'failed') {
+      setStoppingNow(false);
+    }
+  }, [phase]);
+
+  // Rescue isolated pending-item edit into the composer if the item starts/disappears mid-edit!
+  useEffect(() => {
+    if (!editingPending) return;
+    const stillExists = pending.some((m) => m.id === editingPending.id);
+    if (!stillExists) {
+      if (editingPending.text.trim()) {
+        setRecallInsert({ nonce: Date.now(), text: editingPending.text, mode: 'return' });
+        setProblem('正在编辑的待发消息已被触发或移除，编辑内容已为你保存到输入框');
+      }
+      setEditingPending(null);
+    }
+  }, [pending, editingPending]);
+
+  // Automatically merge & send accumulated waiting messages in one turn as soon as the current turn ends.
+  useEffect(() => {
+    if (t.runtime !== 'chat' || !t.terminal || phase !== 'idle') return;
+    if (editingPending) return; // Don't steal a waiting entry while the user is actively editing it!
+    if (!chatOutbox.hasWaiting(t.terminal.id)) return;
+    chatOutbox
+      .flush(t, ['waiting'])
+      .then((flushed) => {
+        if (flushed) p.onChanged();
+      })
+      .catch((err: any) => setProblem(err?.message || '合并发送待发消息失败'));
+  }, [t.key, t.runtime, t.terminal?.id, phase, waitingPending.length, editingPending]);
+
+  const closeSearch = () => {
+    setSearching(false);
+    setQuery('');
+    setCursor(0);
+    searchButton.current?.focus();
+  };
+  useLayoutEffect(() => {
+    if (searching) searchBox.current?.focus();
+  }, [searching]);
+
+  useEffect(() => {
+    if (t.runtime === 'screen' || p.split) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey) return;
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'f') return;
+      if (!owner.current?.getClientRects().length || modalOpen()) return;
+      e.preventDefault();
+      setOutlineOpen(false);
+      setSearching(true);
+      searchBox.current?.select();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [t.key, t.runtime, p.split]);
+
+  useEffect(() => {
+    if (!outlineOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!outlineButton.current?.parentElement?.contains(e.target as Node)) setOutlineOpen(false);
+    };
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.key !== 'Escape' || modalOpen()) return;
+      e.preventDefault();
+      setOutlineOpen(false);
+      outlineButton.current?.focus();
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', dismiss);
+    };
+  }, [outlineOpen]);
+
+  const displayLevel = searching && query.trim() ? 'all' : activityLevel;
+  const displayedMessages = useMemo(
+    () => filterByActivity(conv.messages, displayLevel),
+    [conv.messages, displayLevel],
+  );
+  const hasFilterableSteps = useMemo(
+    () => conv.messages.some((m) => m.role === 'tool' || m.role === 'thought' || m.role === 'note'),
+    [conv.messages],
+  );
+
+  // Formatting every reply on each streamed token is only useful while the outline is open.
+  const turnCount = useMemo(() => displayedMessages.reduce(
+    (count, m) => count + Number(m.role === 'user' && !!m.text.trim()), 0,
+  ), [displayedMessages]);
+  const outline = useMemo(() => outlineOpen ? buildConversationOutline(displayedMessages) : [], [outlineOpen, displayedMessages]);
+
+  const hits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [] as number[];
+    const out: number[] = [];
+    displayedMessages.forEach((m, i) => {
+      if (m.text.toLowerCase().includes(q) || m.title?.toLowerCase().includes(q) || m.output?.toLowerCase().includes(q)) out.push(i);
+    });
+    return out;
+  }, [displayedMessages, query]);
+
+  useEffect(() => {
+    if (hits.length === 0) return;
+    const at = Math.min(cursor, hits.length - 1);
+    setCursor(at);
+    setJump({ index: hits[at], nonce: Date.now() });
+  }, [query, hits.length]);
+
+  const step = (d: number) => {
+    if (hits.length === 0) return;
+    const next = (cursor + d + hits.length) % hits.length;
+    setCursor(next);
+    setJump({ index: hits[next], nonce: Date.now() });
+  };
+
+  const reopen = canReopen(t, p.features);
+  const restartAbility = canRestart(t, p.features);
+  const say = canSay(t);
+  const stop = canStop(t);
+  const takeOver = canTakeOver(t);
+  const autoTakeOver = canAutoTakeOver(t, p.features);
+  const meta = toolMeta(t.tool);
+
+  const handleRestart = async () => {
+    if (!p.onRestart || restarting || !restartAbility.ok) return;
+    setRestarting(true);
+    setProblem('');
+    try {
+      await p.onRestart();
+    } catch (err: any) {
+      setProblem(err?.message || '重启对话失败');
+    } finally {
+      setRestarting(false);
+    }
+  };
+
+  const childTasks = p.childTasks || [];
+  const waitingChildConfirm = childTasks.find((c) => c.needs === 'confirm') || null;
+  const activeChildCount = childTasks.filter((c) => c.busy || c.needs === 'confirm').length;
+
+  const switchTo = async (to: 'chat' | 'screen') => {
+    if (switching) return;
+    setSwitching(to);
+    setProblem('');
+    try {
+      await p.onReopen(to);
+    } catch (err: any) {
+      setProblem(err?.message || '切换失败');
+    } finally {
+      setSwitching('');
+    }
+  };
+
+  const viewSwitch =
+    t.runtime === 'elsewhere' ? (
+      <span class="chip soft" title="这段对话开在电脑的其它窗口里">
+        {t.place}
+      </span>
+    ) : ['claude', 'codex'].includes(t.tool) ? (
+      <div class="seg" role="tablist" aria-label="显示方式">
+        {(['chat', 'screen'] as const).map((v) => {
+          const on = t.runtime === v || (t.runtime === 'idle' && v === 'chat');
+          const allowed = !on && (t.runtime === 'idle' ? v === 'screen' : reopen.ok && reopen.to === v);
+          return (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              class={on ? 'on' : ''}
+              disabled={Boolean(switching) || (!on && !allowed)}
+              title={on ? undefined : allowed ? (v === 'chat' ? '以对话方式继续这段对话' : `在 ${meta.label} 自己的终端界面里继续`) : reopen.why}
+              onClick={() => !on && allowed && switchTo(v)}
+            >
+              {switching === v ? '切换中…' : v === 'chat' ? '对话' : '终端'}
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
+
+  const composerDisabled = !say.ok && !autoTakeOver ? say.why : '';
+  const canStopChat = stop.ok || t.runtime === 'chat';
+  const queueMode = t.runtime === 'chat' && (working || phase === 'starting') && !stoppingNow;
+
+  const stopIgnoringIdle = async () => {
+    try {
+      await act.stop(t);
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (!msg.includes('没有在执行') && !msg.includes('已结束')) throw err;
+    }
+  };
+
+  const stopAndFlushWaiting = async () => {
+    if (!t.terminal || flushingNow || waitingPending.length === 0) return;
+    setFlushingNow(true);
+    setProblem('');
+    setStoppingNow(true);
+    try {
+      if (working) await stopIgnoringIdle();
+      await chatOutbox.flush(t, ['waiting']);
+      p.onChanged();
+    } catch (err: any) {
+      setProblem(err?.message || '停止并发送失败');
+    } finally {
+      setFlushingNow(false);
+    }
+  };
+
+  const flushPaused = async () => {
+    if (!t.terminal || flushingNow || pausedPending.length === 0) return;
+    setFlushingNow(true);
+    setProblem('');
+    try {
+      await chatOutbox.flush(t, ['paused']);
+      p.onChanged();
+    } catch (err: any) {
+      setProblem(err?.message || '合并发送失败');
+    } finally {
+      setFlushingNow(false);
+    }
+  };
+
+  const startEditPending = (id: string, text: string, pictures: string[], group: 'waiting' | 'paused') => {
+    setEditingPending({ id, text, pictures, group });
+  };
+
+  const commitEditPending = () => {
+    if (!editingPending || !t.terminal) return;
+    const nextText = editingPending.text.trim();
+    chatOutbox.remove(new Set([editingPending.id]));
+    if (nextText || editingPending.pictures.length > 0) {
+      chatOutbox.enqueue(t.terminal.id, nextText, editingPending.pictures);
+    }
+    setEditingPending(null);
+  };
+
+  const workingMode = livePhase ? livePhase.workingMode : t.terminal?.working_mode;
+  const isStale = Boolean(t.terminal?.stale);
+  const headState =
+    phase === 'confirm'
+      ? { label: '等你确认', cls: 'st-bad' }
+      : phase === 'busy' || phase === 'starting'
+        ? { label: (working && workingLabel(workingMode)) || '运行中', cls: 'st-busy', pulse: true }
+        : phase === 'failed'
+          ? { label: '出错', cls: 'st-bad' }
+          : isStale
+            ? { label: '久未更新', cls: 'st-idle' }
+            : t.runtime !== 'idle'
+              ? { label: '已打开', cls: 'st-open' }
+              : { label: '已保存', cls: 'st-idle' };
+
+  const cycleActivityLevel = () => {
+    const order: ActivityLevel[] = ['all', 'key', 'compact', 'zen'];
+    setActivityLevel((prev) => order[(order.indexOf(prev) + 1) % order.length]);
+  };
+
+  return (
+    <main ref={owner} class="thread" data-focus-region="thread"
+      data-console-idle={switching || restarting || stoppingNow || flushingNow ? 'busy'
+        : editingPending || pendingSwitch || searching || outlineOpen || activityLevel !== 'all' || workerDockOpen ? 'keep' : undefined}>
+      <header class={`thread-head${toolsOpen ? ' tools-open' : ' tools-closed'}`}>
+        <div class="head-main">
+          {p.onBackToList && (
+            <button type="button" class="back-to-list" onClick={p.onBackToList} aria-label="返回对话列表">
+              <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+                <path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          )}
+          <span class="tool-mark" style={toolBadgeStyle(t.tool)} title={meta.label}>
+            {meta.mono}
+          </span>
+          <h1 class="head-title" title={t.title}>
+            {t.title}
+          </h1>
+          <span class={`head-state ${headState.cls}${headState.pulse ? ' is-pulse' : ''}`}>
+            <span class="hc-dot" aria-hidden="true" />
+            {headState.label}
+          </span>
+          <button type="button" class="tools-toggle" aria-expanded={toolsOpen}
+            onClick={() => setToolsOpen(!toolsOpen)}>
+            {toolsOpen ? '收起' : '工具'}
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+          </button>
+        </div>
+        {viewSwitch}
+        <div class="head-meta">
+          {(t.project || t.folder) && (
+            <button type="button" class="chip" onClick={p.onOpenFiles} title={`打开项目文件：${t.folder || t.project}`}>
+              {t.project || t.folder.split(/[\\/]/).pop()}
+            </button>
+          )}
+          {t.project && <BranchMenu project={t.project} worktree={t.worktree} known={t.branch} />}
+          {t.terminal?.mode === 'read' && <span class="chip soft">只读</span>}
+        </div>
+        <div class="head-actions">
+          {p.split && p.onCloseSplit ? (
+            <button type="button" class="btn quiet small" onClick={p.onCloseSplit}>
+              关闭分屏
+            </button>
+          ) : (
+            <>
+              {t.runtime !== 'screen' && hasFilterableSteps && (
+                <button
+                  type="button"
+                  class={`btn quiet small${activityLevel !== 'all' ? ' on' : ''}`}
+                  onClick={cycleActivityLevel}
+                  title="切换活动过程显示密度：全部 / 关键 / 精简 / 仅对话（搜索时自动展开全部）"
+                >
+                  <span class="view-label">视图：</span>{ACTIVITY_LEVEL_LABEL[displayLevel]}
+                </button>
+              )}
+              {t.runtime !== 'screen' && turnCount >= 2 && (
+                <div class="outline-wrap">
+                  <button
+                    ref={outlineButton}
+                    type="button"
+                    aria-expanded={outlineOpen}
+                    class={`btn quiet small${outlineOpen ? ' on' : ''}`}
+                    onClick={() => setOutlineOpen((v) => !v)}
+                    title={`对话大纲（共 ${turnCount} 轮提问）`}
+                  >
+                    大纲<span class="outline-count"> {turnCount}</span>
+                  </button>
+                  {outlineOpen && (
+                    <div class="outline-pop" role="region" aria-label="对话大纲">
+                      <div class="outline-pop-head">
+                        <span>对话大纲 · {outline.length} 轮</span>
+                        <button type="button" class="link-btn" onClick={() => { setOutlineOpen(false); outlineButton.current?.focus(); }}>
+                          关闭
+                        </button>
+                      </div>
+                      <PagedGrid items={outline} className="outline-pop-list" scrollSection={false} render={(entry, idx) => (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            class="outline-item"
+                            onClick={() => {
+                              setJump({ index: entry.index, nonce: Date.now() });
+                              setOutlineOpen(false);
+                              outlineButton.current?.focus();
+                            }}
+                          >
+                            <span class="outline-idx">{idx + 1}</span>
+                            <span class="outline-body">
+                              <span class="outline-q">{entry.preview}</span>
+                              {entry.reply && <span class="outline-a">{entry.reply}</span>}
+                            </span>
+                          </button>
+                      )} />
+                    </div>
+                  )}
+                </div>
+              )}
+              {t.runtime !== 'screen' && (
+                <button
+                  ref={searchButton}
+                  type="button"
+                  class={`icon-btn${searching ? ' on' : ''}`}
+                  aria-expanded={searching}
+                  onClick={() => searching ? closeSearch() : setSearching(true)}
+                  title="在对话里查找 (Ctrl+F)"
+                  aria-label="在对话里查找"
+                >
+                  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                    <circle cx="8.8" cy="8.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5" />
+                    <path d="m12.6 12.6 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </button>
+              )}
+              {p.onRestart && (t.runtime === 'chat' || t.runtime === 'screen') && (
+                <button
+                  type="button"
+                  class="btn quiet small head-secondary"
+                  disabled={restarting || !restartAbility.ok}
+                  onClick={handleRestart}
+                  title={restartAbility.ok ? '重启对话进程以生效新修改的 MCP、Skills、规则或环境变量（保留当前上下文）' : restartAbility.why}
+                >
+                  {restarting ? '重启中…' : '重启'}
+                </button>
+              )}
+              {p.canForward && (
+                <button type="button" class="btn quiet small head-secondary" onClick={p.onHandOff} title="把当前进展摘要发给另一段开着的对话">
+                  转发
+                </button>
+              )}
+              <button
+                type="button"
+                class={`icon-btn head-tool-btn${p.terminalOpen ? ' on' : ''}`}
+                onClick={p.onToggleTerminal}
+                aria-label="项目终端"
+                aria-pressed={p.terminalOpen}
+                title="项目终端 (Ctrl+J)"
+              >
+                <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                  <rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <path d="m6 8 2.5 2L6 12M10.5 12.5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="head-tool-label">终端</span>
+              </button>
+              <button
+                type="button"
+                class={`icon-btn head-tool-btn${p.inspectorOpen ? ' on' : ''}`}
+                onClick={p.onToggleInspector}
+                aria-label="变更与文件"
+                aria-expanded={p.inspectorOpen}
+                title="变更与文件 (Ctrl+B)"
+              >
+                <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                  <rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M12.5 3.5v13" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+                <span class="head-tool-label">文件</span>
+              </button>
+            </>
+          )}
+          <button type="button" class="icon-btn" title="更多操作" onClick={(e) => p.onMenu(e as unknown as MouseEvent)}>
+            <Dots />
+          </button>
+        </div>
+      </header>
+
+      {waitingChildConfirm && waitingChildConfirm.terminal && (
+        <div class="banner bad security-surface" data-security-surface="1">
+          <span>子任务“{waitingChildConfirm.title}”正在等待确认</span>
+          <button
+            type="button"
+            class="primary-btn compact"
+            onClick={() => p.onOpenTerminal(waitingChildConfirm.terminal!.id)}
+          >
+            前往确认
+          </button>
+        </div>
+      )}
+
+      {problem && (
+        <div class="banner bad">
+          <span>{problem}</span>
+          <button type="button" class="link-btn" onClick={() => setProblem('')}>
+            知道了
+          </button>
+        </div>
+      )}
+
+      {searching && t.runtime !== 'screen' && (
+        <div class="find-bar">
+          <input
+            ref={searchBox}
+            type="search"
+            placeholder="在这段对话里查找"
+            value={query}
+            aria-label="在这段对话里查找"
+            onInput={(e) => {
+              setQuery(e.currentTarget.value);
+              setCursor(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.isComposing || e.keyCode === 229) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                step(e.shiftKey ? -1 : 1);
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeSearch();
+              }
+            }}
+          />
+          <span class="find-count" role="status">{query.trim() ? (hits.length ? `${cursor + 1} / ${hits.length}` : '没有找到') : ''}</span>
+          <button type="button" class="icon-btn" disabled={!hits.length} onClick={() => step(-1)} title="上一个">
+            ↑
+          </button>
+          <button type="button" class="icon-btn" disabled={!hits.length} onClick={() => step(1)} title="下一个">
+            ↓
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            onClick={closeSearch}
+            title="关闭"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {t.runtime === 'screen' && t.terminal ? (
+        <div class="screen-host">
+          <iframe key={t.terminal.id} src={terminalEmbedUrl(t.terminal.id)} title={t.title} class="screen-frame" />
+        </div>
+      ) : (
+        <>
+          {conv.problem && <div class="banner">{conv.problem}</div>}
+          <VirtualTimeline
+            threadKey={conv.source || t.key}
+            messages={displayedMessages}
+            displayLevel={displayLevel}
+            loading={conv.loading}
+            isBusy={working}
+            sessionAsk={t.runtime === 'elsewhere' ? t.record?.ask : null}
+            hasOlderHistory={conv.hasOlderHistory}
+            loadingOlder={conv.loadingOlder}
+            onLoadOlderHistory={conv.loadOlderHistory}
+            initialScrollTop={conv.scroll.top}
+            initialStickBottom={conv.scroll.stick}
+            highlightIndex={hits.length ? hits[cursor] : null}
+            jumpRequest={jump}
+            onScrollStateChange={conv.saveScroll}
+            onOpenTask={p.onOpenTerminal}
+            onAnswer={async (ask, decision) => {
+              try {
+                await act.answer(t, ask, decision);
+                p.onChanged();
+              } catch (err: any) {
+                setProblem(err?.message || '没有提交');
+              }
+            }}
+          />
+          {t.runtime === 'elsewhere' && !say.ok && takeOver.ok && !autoTakeOver && (
+            <div class="banner">
+              <span>{say.why}</span>
+              <button type="button" class="btn quiet small" onClick={() => p.onTakeOver().catch((e) => setProblem(e?.message || '接管失败'))}>
+                接管到这里
+              </button>
+            </div>
+          )}
+          {childTasks.length > 0 && (
+            <div class="worker-dock">
+              <button
+                type="button"
+                class={`worker-dock-pill${waitingChildConfirm ? ' is-alert' : ''}`}
+                onClick={() => setWorkerDockOpen((v) => !v)}
+              >
+                <span>子任务 {childTasks.length}</span>
+                {activeChildCount > 0 && <span class="wd-live">进行中 {activeChildCount}</span>}
+                <span>{workerDockOpen ? '▾' : '▸'}</span>
+              </button>
+              {workerDockOpen && (
+                <div class="worker-dock-list">
+                  {childTasks.map((ct) => (
+                    <button
+                      key={ct.key}
+                      type="button"
+                      class="worker-dock-item"
+                      onClick={() => ct.terminal && p.onOpenTerminal(ct.terminal.id)}
+                    >
+                      <span class="tool-mark tiny" style={toolBadgeStyle(ct.tool)}>
+                        {toolMeta(ct.tool).mono}
+                      </span>
+                      <span class="wd-title">{ct.title}</span>
+                      <span class={`wd-state${ct.needs === 'confirm' ? ' is-bad' : ''}`}>
+                        {ct.needs === 'confirm' ? '待确认' : ct.busy ? '运行中' : '已结束'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div class="thread-feedback">
+            <RunStatus key={t.terminal?.id || t.key} phase={phase} since={since} workingMode={workingMode} stale={isStale} />
+            {(pending.length > 0 || queued.length > 0) && (
+              <div class="pending-panel" aria-label="待发送消息" aria-live="polite">
+                {waitingPending.length > 0 && (
+                  <div class="pending-group">
+                    <div class="pending-head">
+                      <span class="pending-title">
+                        <strong>待发送 · {waitingPending.length} 条</strong>
+                        <span>{waitingPending.length > 1 ? '本轮结束后合并一次发出' : '本轮结束后发出'}</span>
+                      </span>
+                      <span class="pending-acts">
+                        {working && canStopChat && (
+                          <button type="button" class="pending-act primary" disabled={flushingNow} onClick={stopAndFlushWaiting}>
+                            {flushingNow ? '正在发送…' : waitingPending.length > 1 ? '停止并合并发送' : '停止并立即发送'}
+                          </button>
+                        )}
+                        {!working && phase === 'idle' && (
+                          <button type="button" class="pending-act primary" disabled={flushingNow} onClick={stopAndFlushWaiting}>
+                            {waitingPending.length > 1 ? '立即合并发送' : '立即发出'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          class="pending-act"
+                          disabled={flushingNow}
+                          onClick={() => t.terminal && chatOutbox.clearDrafts(t.terminal.id, ['waiting'])}
+                        >
+                          清空
+                        </button>
+                      </span>
+                    </div>
+                    <ul class="pending-list">
+                      {waitingPending.map((m, idx) => (
+                        <li key={m.id}>
+                          <span class="pending-idx">{idx + 1}</span>
+                          {editingPending?.id === m.id ? (
+                            <span class="pending-edit-slot">
+                              <textarea
+                                rows={2}
+                                value={editingPending.text}
+                                onInput={(e) => setEditingPending((prev) => (prev ? { ...prev, text: (e.target as HTMLTextAreaElement).value } : null))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                                    e.preventDefault();
+                                    commitEditPending();
+                                  } else if (e.key === 'Escape') {
+                                    setEditingPending(null);
+                                  }
+                                }}
+                              />
+                              <button type="button" class="link-btn" onClick={commitEditPending}>保存</button>
+                              <button type="button" class="link-btn" onClick={() => setEditingPending(null)}>取消</button>
+                            </span>
+                          ) : (
+                            <>
+                              <span class="pending-text">
+                                {[m.text, ...m.pictures.map((path) => path.split('/').pop())].filter(Boolean).join(' · ')}
+                              </span>
+                              <button type="button" class="link-btn" onClick={() => startEditPending(m.id, m.text, m.pictures, 'waiting')}>
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                class="pending-del"
+                                title="移除这条待发送消息"
+                                aria-label="移除"
+                                onClick={() => chatOutbox.remove(new Set([m.id]))}
+                              >
+                                ×
+                              </button>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {pausedPending.length > 0 && (
+                  <div class="pending-group is-paused">
+                    <div class="pending-head">
+                      <span class="pending-title">
+                        <strong>已暂停待发 · {pausedPending.length} 条</strong>
+                        <span>可先输入新指令，或随时合并发出</span>
+                      </span>
+                      <span class="pending-acts">
+                        <button
+                          type="button"
+                          class="pending-act primary"
+                          disabled={flushingNow || working || phase === 'confirm'}
+                          onClick={flushPaused}
+                        >
+                          {pausedPending.length > 1 ? '合并发送' : '立即发送'}
+                        </button>
+                        <button
+                          type="button"
+                          class="pending-act"
+                          disabled={flushingNow}
+                          onClick={() => t.terminal && chatOutbox.clearDrafts(t.terminal.id, ['paused'])}
+                        >
+                          清空
+                        </button>
+                      </span>
+                    </div>
+                    <ul class="pending-list">
+                      {pausedPending.map((m, idx) => (
+                        <li key={m.id}>
+                          <span class="pending-idx">{idx + 1}</span>
+                          {editingPending?.id === m.id ? (
+                            <span class="pending-edit-slot">
+                              <textarea
+                                rows={2}
+                                value={editingPending.text}
+                                onInput={(e) => setEditingPending((prev) => (prev ? { ...prev, text: (e.target as HTMLTextAreaElement).value } : null))}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                                    e.preventDefault();
+                                    commitEditPending();
+                                  } else if (e.key === 'Escape') {
+                                    setEditingPending(null);
+                                  }
+                                }}
+                              />
+                              <button type="button" class="link-btn" onClick={commitEditPending}>保存</button>
+                              <button type="button" class="link-btn" onClick={() => setEditingPending(null)}>取消</button>
+                            </span>
+                          ) : (
+                            <>
+                              <span class="pending-text">
+                                {[m.text, ...m.pictures.map((path) => path.split('/').pop())].filter(Boolean).join(' · ')}
+                              </span>
+                              <button type="button" class="link-btn" onClick={() => startEditPending(m.id, m.text, m.pictures, 'paused')}>
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                class="pending-del"
+                                title="移除这条待发送消息"
+                                aria-label="移除"
+                                onClick={() => chatOutbox.remove(new Set([m.id]))}
+                              >
+                                ×
+                              </button>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {(queued.length > 0 || inflightPending.length > 0) && (
+                  <ul class="pending-list">
+                    {queued.map((m) => (
+                      <li key={m.id}>
+                        <strong>{({ queued: '待发送', paused: '已暂停发送', sending: '发送中' })[m.state]}</strong>
+                        <span class="pending-text">{m.text}</span>
+                      </li>
+                    ))}
+                    {inflightPending.map((m) => {
+                      const unknown = m.state === 'unknown' || t.runtime !== 'chat';
+                      return (
+                        <li key={m.id}>
+                          <strong>{unknown ? '送达结果未知' : m.state === 'sending' ? '正在提交' : '已提交，等待接收'}</strong>
+                          <span class="pending-text">
+                            {[m.text, ...m.pictures.map((path) => path.split('/').pop())].filter(Boolean).join(' · ')}
+                          </span>
+                          {unknown && (
+                            <button type="button" class="link-btn" onClick={() => chatOutbox.remove(new Set([m.id]))}>
+                              已核对
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+          {pendingSwitch && (
+            <div class="switch-banner">
+              <span class="tool-mark" style={toolBadgeStyle(pendingSwitch.tool)}>
+                {toolMeta(pendingSwitch.tool).mono}
+              </span>
+              <span class="switch-banner-text">
+                下一条消息将由 {toolLabel(pendingSwitch.tool)}
+                {pendingSwitch.model ? `（${pendingSwitch.model}）` : ''} 在当前对话里继续
+              </span>
+              <button type="button" class="link-btn" onClick={() => setPendingSwitch(null)}>
+                取消
+              </button>
+            </div>
+          )}
+          <Composer
+            draftKey={`rcli-draft:${t.key}`}
+            terminalDraftKey={t.terminal ? `rcli-draft:t:${t.terminal.id}` : undefined}
+            project={t.project}
+            placeholder={
+              pendingSwitch
+                ? `输入消息，发送后由 ${toolLabel(pendingSwitch.tool)} 继续`
+                : autoTakeOver
+                  ? `直接输入并发送，将自动接管电脑上的空闲 ${toolLabel(t.tool)} 会话继续`
+                  : t.runtime === 'idle'
+                    ? `接着这段对话说点什么，${toolLabel(t.tool)} 会在这里继续`
+                    : stoppingNow
+                      ? '输入新指令，发送后会立即执行'
+                      : working
+                        ? '补充要求（可多条累计，或点“停止并发送”立即执行）'
+                        : '说点什么'
+            }
+            key={t.key}
+            allowFiles={p.features.includes('file-attachments')}
+            attachmentDir={p.features.includes('attachments') && t.runtime === 'chat' && t.project && !pendingSwitch ? t.project : ''}
+            onDraftDirtyChange={p.onDraftDirtyChange}
+            tail={
+              <ToolSwitch
+                thread={t}
+                device={p.device}
+                blocked={working || phase === 'confirm' || phase === 'starting' || pending.length > 0 || queued.length > 0}
+                pending={pendingSwitch}
+                onStageSwitch={setPendingSwitch}
+                onChanged={(replacement) => {
+                  if (!replacement) return p.onChanged();
+                  const key = `rcli-draft:${t.key}`;
+                  const draft = consoleDraftStore.get(key);
+                  if (draft) consoleDraftStore.set(`rcli-draft:t:${replacement}`, draft);
+                  p.onModelReplacement(replacement);
+                }}
+                onHandOff={p.onHandOff}
+              />
+            }
+            busy={working}
+            canStop={canStopChat}
+            queueMode={queueMode && !pendingSwitch}
+            stopping={stoppingNow}
+            disabled={phase === 'confirm' ? '先回答它的确认请求' : composerDisabled}
+            insert={composerInsert}
+            onSend={async (text, pictures) => {
+              if (pendingSwitch) {
+                if (pictures.length > 0) throw new Error('换 AI 的第一条消息暂不支持附件，请先发送文字');
+                if (working || phase === 'confirm' || phase === 'starting') throw new Error('请等这一轮结束后再切换 AI');
+                const nextTerm = await act.handover(t, pendingSwitch.tool, text, pendingSwitch.model, pendingSwitch.effort);
+                setPendingSwitch(null);
+                p.onHandedTo(nextTerm);
+                return;
+              }
+              if (autoTakeOver) {
+                if (pictures.length > 0) throw new Error('首次接管发送暂不支持附件，请先发文字');
+                await p.onTakeOver(text);
+                p.onChanged();
+                return;
+              }
+              if (t.runtime === 'chat' && t.terminal) {
+                if ((working || phase === 'starting') && !stoppingNow) {
+                  chatOutbox.enqueue(t.terminal.id, text, pictures);
+                  return;
+                }
+                await chatOutbox.sendNow(t, text, pictures);
+              } else {
+                await act.say(t, text, pictures);
+              }
+              p.onChanged();
+            }}
+            onStop={async () => {
+              setStoppingNow(true);
+              if (t.terminal) {
+                chatOutbox.pauseWaiting(t.terminal.id);
+                chatOutbox.markInFlightUnknown(t.terminal.id);
+              }
+              await act.stop(t);
+              p.onChanged();
+            }}
+            onStopAndSend={
+              t.runtime === 'chat' && canStopChat
+                ? async (text, pictures) => {
+                    setStoppingNow(true);
+                    if (t.terminal) chatOutbox.pauseWaiting(t.terminal.id);
+                    await stopIgnoringIdle();
+                    await chatOutbox.sendNow(t, text, pictures);
+                    p.onChanged();
+                  }
+                : undefined
+            }
+          />
+        </>
+      )}
+    </main>
+  );
+}

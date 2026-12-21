@@ -1,0 +1,1284 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+
+namespace RemoteCli {
+/// What runs one of the phone's terminals: a pseudo console (PseudoTerminal), or a conversation this computer runs
+/// through its tool's structured mode (Chat). The agent numbers, keeps and relays what either gives in the same way.
+public interface IRunning : IDisposable {
+    int Id { get; }
+    bool Closed { get; }
+    bool Drained { get; }
+    int? ExitCode { get; }
+    int Cols { get; }
+    int Rows { get; }
+    void Write(string text);
+    void Resize(int cols, int rows);
+}
+
+/// A conversation of Claude Code or Codex that this computer runs for the phone through the tool's own structured
+/// mode: Claude Code's `stream-json` (what its SDK uses) and Codex's `app-server` (what its editor extension and desktop
+/// app use). The phone sees it as a terminal whose output is not a screen but the conversation's events, one JSON
+/// object a line (docs/PROTOCOL.md, "Chats"): what is said as it is written, each step as it starts, what it prints
+/// and how it ended, what it asks and how that was answered, and how the conversation stands. What is said to it, a
+/// stop and an answer go straight to the tool. The conversation is the tool's own, saved where its other windows
+/// find it, and can be gone on with in a terminal or a desktop app once this has closed.
+public abstract class Chat : IRunning {
+    public const int OutputMost = 60000;       // of one step's output, what is passed on; the rest is only counted
+    public static readonly string[] Decisions = { "allow", "always", "deny" };
+    protected readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
+    protected readonly object gate = new object();
+    readonly Action<string> emit;
+    Process process;
+    Stream input;
+    bool disposed;
+    int? exit;
+    bool closingProcess;
+    readonly Timer flusher;
+    // a run of pieces of one text, gathered so that a fast writer gives a few lines a second rather than one a word
+    string gatherKind = "", gatherId = "";
+    readonly StringBuilder gathered = new StringBuilder();
+    readonly Dictionary<string, int> printed = new Dictionary<string, int>();     // step -> how much of its output was passed on
+    protected readonly Dictionary<string, Asked> asks = new Dictionary<string, Asked>();
+    protected bool stopping;
+    /// Where what the tool tells of its account's usage limits is kept (Quotas.cs); none where nobody keeps it.
+    protected Quotas quotas;
+    /// Optional local MCP server attached to this conversation (Peers.cs); disposed when the conversation ends.
+    protected McpServer mcp;
+    /// The model it is started with (Models.cs), "" for its tool's own default.
+    protected string model = "";
+    /// The reasoning effort tier it is started with (Models.cs), "" for its tool's own default.
+    protected string effort = "";
+    /// Optional callback invoked when a live chat discovers its tool's offered models, so `InSession` tools
+    /// populate the model catalog without spawning throwaway listing sessions.
+    public Action<string, Models.Choice[]> ModelsObserved;
+    /// Started only to read which models its tool offers (`Models`): it opens no conversation where it need not.
+    protected bool listing;
+    Models.Choice[] offered;
+    readonly ManualResetEvent offeredSeen = new ManualResetEvent(false);
+
+    public sealed class McpServer : IDisposable {
+        readonly Action onDispose;
+        int disposed;
+        public string Name { get; private set; }
+        public string Command { get; private set; }
+        public string[] Args { get; private set; }
+        public string ConfigFile { get; private set; }
+        public McpServer(string name, string command, string[] args, string configFile, Action onDispose = null) {
+            Name = name ?? ""; Command = command ?? ""; Args = args ?? new string[0]; ConfigFile = configFile ?? ""; this.onDispose = onDispose;
+        }
+        public void Dispose() {
+            if (Interlocked.Exchange(ref disposed, 1) == 0 && onDispose != null) try { onDispose(); } catch (Exception) { }
+        }
+    }
+
+    public string Tool { get; private set; }
+    public string Folder { get; private set; }
+    /// The conversation's id in its tool, once it is known.
+    public string Session { get; protected set; }
+    public bool IsEmpty { get; private set; }
+    /// starting, busy (at work), idle, confirm (it asks), ended.
+    public string Status { get; private set; }
+    /// Sub-mode while busy: "monitoring" for background tasks, "compacting" for Codex context compression.
+    public string WorkingMode { get; protected set; }
+    /// Outcome of the most recently completed turn: "done", "stopped", "failed", or "" before any turn ended.
+    public string LastOutcome { get; private set; }
+    /// What it said last, one line, for the lists.
+    public string Said { get; private set; }
+    /// What went wrong in the last failed turn, or "" when it did not fail.
+    public string LastError { get; private set; }
+    /// What it asks now, for the lists: its words, or "" when it asks nothing.
+    public string Asking { get { lock (gate) return asks.Count == 0 ? "" : asks.Values.First().Text; } }
+
+    public int Id { get { try { return process.Id; } catch { return 0; } } }
+    public bool Closed { get; private set; }
+    public bool Drained { get; private set; }
+    public int? ExitCode { get { return exit; } }
+    public int Cols { get { return 80; } }
+    public int Rows { get { return 24; } }
+
+    protected sealed class Asked {
+        public string Id, Text; public object Request; public string Kind = ""; public bool Always;
+        public List<string> Choices = new List<string>();
+        public Action<string> OnReply;
+    }
+
+    protected Chat(string tool, string folder, Action<string> emit) {
+        Tool = tool; Folder = folder; this.emit = emit; Status = "starting"; WorkingMode = ""; LastOutcome = ""; Said = ""; Session = ""; LastError = "";
+        flusher = new Timer(_ => { lock (gate) Flush(); }, null, 120, 120);
+    }
+
+    /// Starts the conversation: the saved one `session` gone on with (`resume`), else a new one (named `session`
+    /// where the tool lets its id be chosen). `mode` is the computer's widest allowed way of working (full, edit,
+    /// read), as for its terminals. `model` is the tool's name of a model it offers (Models.cs), "" for its default.
+    /// `effort` is an optional reasoning effort tier advertised by the tool (Models.cs), "" for its default.
+    public static Chat Open(string tool, string launcher, string folder, string session, bool resume, string mode, Action<string> emit, Quotas quotas = null, McpServer mcp = null, string model = "", string effort = "", SharedServerPool sharedPool = null) {
+        Tool kind = RemoteCli.Tool.Of(tool);
+        model = model ?? "";
+        effort = (effort ?? "").Trim().ToLowerInvariant();
+        if (kind == null || !kind.Chats || (model.Length > 0 && !Models.Valid(model)) || (effort.Length > 0 && !Models.ValidEffort(effort))) {
+            if (mcp != null) mcp.Dispose();
+            throw new ArgumentException(kind == null || !kind.Chats ? "这个工具不支持对话" : effort.Length > 0 && !Models.ValidEffort(effort) ? "思考深度无效" : "模型名称无效");
+        }
+        Chat chat = kind.CreateChat(folder, emit);
+        var rpc = chat as JsonRpcChat;
+        if (rpc != null && sharedPool != null) rpc.AttachSharedPool(sharedPool);
+        chat.quotas = quotas;
+        chat.mcp = mcp;
+        chat.model = model;
+        chat.effort = effort;
+        chat.IsEmpty = !resume;
+        try { chat.Begin(launcher, session ?? "", resume, mode ?? ""); }
+        catch { chat.Dispose(); throw; }
+        return chat;
+    }
+    /// The models a chat tool offers, as it lists them itself: started in `folder` read only, asked, and ended. Null
+    /// where it said nothing within `ms`. Respects ACP model-discovery policy (command / isolated / in-session).
+    public static Models.Choice[] ListModels(string tool, string launcher, string folder, int ms) {
+        Tool kind = RemoteCli.Tool.Of(tool);
+        if (kind == null || !kind.Chats) throw new ArgumentException("这个工具不支持对话");
+        var spec = AcpSpecs.Of(tool);
+        if (spec != null) {
+            if (spec.ModelDiscovery == AcpModelDiscovery.InSession) return new Models.Choice[0];
+            if (spec.ModelDiscovery == AcpModelDiscovery.Command && !String.IsNullOrEmpty(spec.ModelListArgs) && spec.ParseModelList != null) {
+                return ListModelsByCommand(launcher, spec.ModelListArgs, folder, spec.ExtraEnv, spec.ScrubEnv, spec.ParseModelList, ms);
+            }
+        }
+        Chat chat = kind.CreateChat(folder, _ => { });
+        chat.listing = true;
+        try {
+            chat.Begin(launcher, "", false, "read");
+            return chat.offeredSeen.WaitOne(ms) ? chat.offered : null;
+        } finally { chat.Dispose(); }
+    }
+    static Models.Choice[] ListModelsByCommand(string launcher, string args, string folder, IDictionary<string, string> extraEnv, IEnumerable<string> scrubEnv, Func<string, Models.Choice[]> parse, int ms) {
+        var info = new ProcessStartInfo {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            WorkingDirectory = folder, StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false)
+        };
+        if (launcher.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || launcher.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)) {
+            info.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
+            info.Arguments = "/d /s /c \"\"" + launcher + "\" " + args + "\"";
+        } else { info.FileName = launcher; info.Arguments = args; }
+        foreach (string key in new[] { "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT" }) info.EnvironmentVariables.Remove(key);
+        if (scrubEnv != null) foreach (string key in scrubEnv) info.EnvironmentVariables.Remove(key);
+        if (extraEnv != null) foreach (var pair in extraEnv) info.EnvironmentVariables[pair.Key] = pair.Value;
+        using (var proc = Process.Start(info)) {
+            try {
+                proc.StandardInput.Close();
+                var stdout = proc.StandardOutput.ReadToEndAsync();
+                proc.ErrorDataReceived += (s, e) => { };
+                proc.BeginErrorReadLine();
+                if (!proc.WaitForExit(Math.Max(1000, ms)) || proc.ExitCode != 0 || !stdout.Wait(2000)) return null;
+                return parse(stdout.Result);
+            } finally {
+                if (!proc.HasExited) try { proc.Kill(); } catch (InvalidOperationException) { }
+            }
+        }
+    }
+    /// Reports models learned during a live session so callers can cache them without extra probes.
+    protected void NotifyModelsObserved(IEnumerable<Models.Choice> choices) {
+        var cb = ModelsObserved;
+        if (cb == null || choices == null) return;
+        var list = choices.ToArray();
+        if (list.Length == 0) return;
+        ThreadPool.QueueUserWorkItem(_ => { try { cb(Tool, list); } catch (Exception) { } });
+    }
+    /// What its tool said it offers (once; a tool that lists none gives an empty list).
+    protected void Offer(IEnumerable<Models.Choice> choices) {
+        if (offered != null) return;
+        offered = (choices ?? new Models.Choice[0]).ToArray();
+        offeredSeen.Set();
+    }
+    /// The conversation could not be opened: said, and a turn that was waiting for it ends failed, so that whoever
+    /// waits for that turn (Teams.cs) is told.
+    protected void Unopened(string why, bool waited) {
+        Note(why);
+        if (waited) TurnEnded("failed", why);
+        State("ended");
+        Closed = true;
+        if (listing) offeredSeen.Set();     // (nothing known: asked again later)
+    }
+
+    protected abstract void Begin(string launcher, string session, bool resume, string mode);
+    /// Hands what was written on the phone to the conversation: at once when it waits, else as soon as the tool takes
+    /// it while it works. `id` is the phone's number for it, given back with the message once the tool has it.
+    public void Say(string text, string id, IList<Attachment> attachments = null) {
+        IsEmpty = false;
+        SayCore(text, id, attachments);
+    }
+    protected abstract void SayCore(string text, string id, IList<Attachment> attachments);
+    /// Stops what it is at now. The conversation stays, and is told the next thing as before.
+    public abstract void Stop();
+    /// Answers what it asks: allow, always (allow, and from now on the same without asking), deny; or, where it
+    /// asks a question with choices, "choice:<n>".
+    public void Answer(string ask, string decision) {
+        Asked asked;
+        lock (gate) {
+            if (!asks.TryGetValue(ask, out asked)) throw new InvalidOperationException("这个确认请求已经处理过了");
+            int choice;
+            bool chosen = decision.StartsWith("choice:", StringComparison.Ordinal) && Int32.TryParse(decision.Substring(7), out choice) && choice >= 0 && choice < asked.Choices.Count;
+            if (!chosen && Array.IndexOf(Decisions, decision) < 0) throw new ArgumentException("回答无效");
+            if (decision == "always" && !asked.Always) throw new ArgumentException("这个请求不能设为总是允许");
+            asks.Remove(ask);
+            Event(new Dictionary<string, object> { { "t", "answered" }, { "id", ask }, { "decision", decision } });
+            if (asks.Count == 0 && Status == "confirm") State("busy");
+        }
+        if (asked.OnReply != null) asked.OnReply(decision);
+        else Reply(asked, decision);
+    }
+    protected abstract void Reply(Asked asked, string decision);
+    /// Asks the phone to confirm an in-chat action initiated by Pocket Agents itself (e.g. promoting the conversation to
+    /// a collaboration task) and waits until the user answers, the call is cancelled, the chat stops, or the timeout
+    /// expires. Always shows allow/deny without "always" so collaboration is never silently auto-started.
+    public bool Confirm(string kind, string title, string text, CancellationToken cancel, int timeoutSeconds = 240) {
+        var done = new ManualResetEventSlim(false);
+        string decision = "";
+        string askId;
+        lock (gate) {
+            if (Closed || disposed || Status == "ended") return false;
+            askId = Ask(null, kind, title, text, false, null, d => { decision = d ?? ""; done.Set(); });
+        }
+        try {
+            DateTime deadline = DateTime.UtcNow.AddSeconds(Math.Max(5, timeoutSeconds));
+            while (!done.Wait(150)) {
+                if (cancel.IsCancellationRequested || Closed || disposed || DateTime.UtcNow >= deadline) {
+                    WithdrawInternal(askId);
+                    return false;
+                }
+            }
+            return decision == "allow";
+        } finally {
+            done.Dispose();
+        }
+    }
+    /// Emits a lightweight system note inside this conversation stream (thread-safe).
+    public void Notice(string text) {
+        if (String.IsNullOrWhiteSpace(text)) return;
+        lock (gate) { if (!Closed && !disposed) Note(text); }
+    }
+    /// Shows the card of a task this conversation gave out (Delegations.cs) in its stream: a `task` event, the same
+    /// id again bringing it up to date.
+    public void Card(Dictionary<string, object> card) {
+        lock (gate) { if (!Closed && !disposed) Event(card); }
+    }
+    /// The choices of what it asks now, by the request's id; none where it asks for a decision, not a choice.
+    public IList<string> ChoicesOf(string ask) {
+        lock (gate) { Asked asked; return asks.TryGetValue(ask ?? "", out asked) ? asked.Choices.ToList() : new List<string>(); }
+    }
+    void WithdrawInternal(string askId) {
+        Action<string> notify = null;
+        lock (gate) {
+            Asked asked;
+            if (!asks.TryGetValue(askId, out asked)) return;
+            asks.Remove(askId);
+            Event(new Dictionary<string, object> { { "t", "answered" }, { "id", askId }, { "decision", "gone" } });
+            if (asks.Count == 0 && Status == "confirm") State("busy");
+            notify = asked.OnReply;
+        }
+        if (notify != null) try { notify("gone"); } catch (Exception) { }
+    }
+    protected void CancelConfirmations() {
+        var callbacks = new List<Action<string>>();
+        lock (gate) {
+            foreach (var one in asks.Values.Where(a => a.OnReply != null).ToArray()) {
+                asks.Remove(one.Id);
+                Event(new Dictionary<string, object> { { "t", "answered" }, { "id", one.Id }, { "decision", "gone" } });
+                callbacks.Add(one.OnReply);
+            }
+            if (asks.Count == 0 && Status == "confirm") State("busy");
+        }
+        foreach (var cb in callbacks) try { cb("gone"); } catch (Exception) { }
+    }
+    /// Withdraws every pending ask (both tool permission prompts and internal confirmations) when a turn is
+    /// cancelled, so an interrupted conversation never remains stuck in `confirm`.
+    protected void WithdrawPendingAsks() {
+        var callbacks = new List<Action<string>>();
+        lock (gate) {
+            foreach (var one in asks.Values.ToArray()) {
+                asks.Remove(one.Id);
+                Event(new Dictionary<string, object> { { "t", "answered" }, { "id", one.Id }, { "decision", "gone" } });
+                if (one.OnReply != null) callbacks.Add(one.OnReply);
+            }
+            if (asks.Count == 0 && Status == "confirm") State("busy");
+        }
+        foreach (var cb in callbacks) try { cb("gone"); } catch (Exception) { }
+    }
+
+    // ---- the tool's program
+    protected void Run(string launcher, string args, IDictionary<string, string> extraEnv = null, IEnumerable<string> scrubEnv = null) {
+        var info = new ProcessStartInfo { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Folder, StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false) };
+        if (launcher.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || launcher.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)) {
+            info.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
+            info.Arguments = "/d /s /c \"\"" + launcher + "\" " + args + "\"";
+        } else { info.FileName = launcher; info.Arguments = args; }
+        // the owner's setup, but never a coding session this program itself may have been started from
+        foreach (string key in new[] { "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT" }) info.EnvironmentVariables.Remove(key);
+        if (scrubEnv != null) foreach (string key in scrubEnv) info.EnvironmentVariables.Remove(key);
+        if (extraEnv != null) foreach (var pair in extraEnv) info.EnvironmentVariables[pair.Key] = pair.Value;
+        // In .NET Framework 4.x under a UTF-8 console (CP 65001), Process.Start creates StandardInput with
+        // Console.InputEncoding (which carries a 3-byte UTF-8 BOM) and flushes that BOM onto stdin before our first
+        // JSON line, corrupting `initialize`. Ensure a BOM-less encoding before starting the child.
+        try { if (Console.InputEncoding.GetPreamble().Length > 0) Console.InputEncoding = new UTF8Encoding(false); } catch (IOException) { }
+        process = Process.Start(info);
+        input = process.StandardInput.BaseStream;       // (written as UTF-8 here, whatever the console's code page)
+        Task.Run(() => {
+            try { string line; while ((line = process.StandardOutput.ReadLine()) != null) { if (line.StartsWith("{", StringComparison.Ordinal)) Take(line); } }
+            catch (IOException) { } catch (ObjectDisposedException) { }
+            finally { Ended(); }
+        });
+        Task.Run(() => { try { string line; var last = new Queue<string>(); while ((line = process.StandardError.ReadLine()) != null) { last.Enqueue(line); if (last.Count > 6) last.Dequeue(); } lock (gate) lastErrors = String.Join("\n", last); } catch { } });
+    }
+    string lastErrors = "";
+    protected virtual void OnMalformedLine(string line) { }
+    void Take(string line) {
+        Dictionary<string, object> message;
+        try { message = json.Deserialize<Dictionary<string, object>>(line); }
+        catch (ArgumentException) { try { lock (gate) OnMalformedLine(line); } catch { } return; }
+        catch (InvalidOperationException) { try { lock (gate) OnMalformedLine(line); } catch { } return; }
+        if (message == null) return;
+        // a message of a shape not known here is passed over, not the end of the conversation
+        try { lock (gate) Received(message); }
+        catch (InvalidCastException) { } catch (KeyNotFoundException) { } catch (NullReferenceException) { } catch (FormatException) { } catch (OverflowException) { }
+    }
+    /// One message of the tool, under the gate.
+    protected abstract void Received(Dictionary<string, object> message);
+    protected void Send(object message) {
+        byte[] bytes = new UTF8Encoding(false).GetBytes(json.Serialize(message) + "\n");
+        lock (input) { if (Closed || disposed) throw new IOException("对话已结束"); input.Write(bytes, 0, bytes.Length); input.Flush(); }
+    }
+    protected virtual void OnEnded() { }
+    void Ended() {
+        int? processExit = null;
+        try { process.WaitForExit(5000); processExit = process.ExitCode; } catch { }
+        Action<string, string> notify = null;
+        string crashNote = "";
+        var droppedReplies = new List<Action<string>>();
+        lock (gate) {
+            exit = closingProcess ? 0 : processExit;
+            OnEnded();
+            foreach (var one in asks.Values.ToArray()) {
+                Event(new Dictionary<string, object> { { "t", "answered" }, { "id", one.Id }, { "decision", "gone" } });
+                if (one.OnReply != null) droppedReplies.Add(one.OnReply);
+            }
+            asks.Clear();
+            bool midTurn = !disposed && (Status == "busy" || Status == "confirm");
+            if (!disposed && exit.HasValue && exit.Value != 0) {
+                string err = TurnFailures.FormatTurnError(lastErrors, exit.Value);
+                if (String.IsNullOrEmpty(err)) err = "工具已退出（代码 " + exit.Value + "）";
+                LastError = err;
+                Note(err);
+            }
+            if (midTurn) {
+                notify = Turned;
+                crashNote = !String.IsNullOrEmpty(LastError) ? LastError : !String.IsNullOrEmpty(lastErrors) ? lastErrors : "工具进程意外退出";
+                string partial = words.ToString().Trim();
+                if (partial.Length > 0 && partial.IndexOf(crashNote, StringComparison.OrdinalIgnoreCase) < 0) crashNote = partial + "\n" + crashNote;
+            }
+            State("ended");
+            Flush();
+            Closed = true; Drained = true;
+            if (listing) offeredSeen.Set();
+        }
+        var seat = Interlocked.Exchange(ref mcp, null);
+        if (seat != null) seat.Dispose();
+        foreach (var cb in droppedReplies) try { cb("gone"); } catch (Exception) { }
+        if (notify != null) ThreadPool.QueueUserWorkItem(_ => { try { notify("failed", crashNote); } catch (Exception) { } });
+    }
+    public void Write(string text) { throw new InvalidOperationException("对话不接受终端输入"); }
+    public void Resize(int cols, int rows) { }
+    public void Dispose() {
+        lock (gate) {
+            if (disposed) return;
+            disposed = true;
+            closingProcess = process != null && !process.HasExited;
+            Flush();
+        }
+        flusher.Dispose();
+        var seat = Interlocked.Exchange(ref mcp, null);
+        if (seat != null) seat.Dispose();
+        try { if (closingProcess) ProcessText.KillProcessTree(process.Id, 10000); } catch { }
+        if (process == null) { lock (gate) OnEnded(); Closed = true; Drained = true; }
+    }
+
+    // ---- what goes to the phone
+    protected void Event(Dictionary<string, object> what) { Flush(); emit(json.Serialize(what) + "\n"); }
+    void Flush() {
+        if (gathered.Length == 0) return;
+        string text = gathered.ToString(); gathered.Clear();
+        emit(json.Serialize(new Dictionary<string, object> { { "t", gatherKind }, { "id", gatherId }, { "text", text } }) + "\n");
+    }
+    protected static long Now() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
+    protected void State(string now, string workingMode = "") {
+        string nextMode = now == "busy" ? (workingMode ?? "") : "";
+        if (Status == now && WorkingMode == nextMode) return;
+        Status = now;
+        WorkingMode = nextMode;
+        var ev = new Dictionary<string, object> { { "t", "state" }, { "state", now }, { "at", Now() } };
+        if (nextMode.Length > 0) ev["working_mode"] = nextMode;
+        Event(ev);
+    }
+    protected void Known(string session) {
+        if (String.IsNullOrEmpty(session) || session == Session) return;
+        Session = session;
+        Event(new Dictionary<string, object> { { "t", "session" }, { "session", session } });
+    }
+    /// What was said before, where an earlier conversation is gone on with: in the shape of a conversation's window
+    /// (TerminalAgent.Said), so that the phone shows it above what follows.
+    public void Before(List<Dictionary<string, object>> messages, bool more) {
+        lock (gate) Event(new Dictionary<string, object> { { "t", "history" }, { "messages", messages }, { "more", more } });
+    }
+    protected void Item(string id, string kind, string text, Dictionary<string, object> more = null) {
+        if (kind == "text") { wordsId = id; words.Clear().Append(text ?? ""); }
+        else if (kind == "user") { wordsId = ""; words.Clear(); }
+        var item = new Dictionary<string, object> { { "t", "item" }, { "id", id }, { "kind", kind }, { "text", text ?? "" }, { "at", Now() } };
+        if (more != null) foreach (var pair in more) item[pair.Key] = pair.Value;
+        Event(item);
+        if (kind == "text") Spoken(text);
+    }
+    /// More of a text as it is written ("more"), or more of what a step prints ("out").
+    protected void Append(string kind, string id, string text) {
+        if (String.IsNullOrEmpty(text)) return;
+        if (kind == "out") {
+            int had; printed.TryGetValue(id, out had);
+            if (had >= OutputMost) return;
+            if (had + text.Length > OutputMost) text = ProcessText.SliceSafeChars(text, OutputMost - had) + "\n…";
+            printed[id] = had + text.Length;
+        }
+        if (kind == "more" && id == wordsId) words.Append(text);
+        if (gathered.Length > 0 && (gatherKind != kind || gatherId != id)) Flush();
+        gatherKind = kind; gatherId = id; gathered.Append(text);
+        if (gathered.Length > 8000) Flush();
+        if (kind == "more") Spoken(null, text);
+    }
+    protected bool Printed(string id) { return printed.ContainsKey(id); }
+    protected void Done(string id, bool ok, string result) {
+        var done = new Dictionary<string, object> { { "t", "done" }, { "id", id }, { "ok", ok } };
+        if (!Printed(id) && !String.IsNullOrEmpty(result)) done["result"] = Shown(result);
+        Event(done);
+    }
+    /// The whole of a text once it is written, where the tool says it: it replaces what came in pieces.
+    protected void Settled(string id, string text) {
+        if (id == wordsId || !String.IsNullOrEmpty(text)) { wordsId = id; words.Clear().Append(text ?? ""); }
+        Event(new Dictionary<string, object> { { "t", "set" }, { "id", id }, { "text", text } }); Spoken(text);
+    }
+    // what it said last in this turn, whole: given with the end of the turn to whoever listens (Teams.cs)
+    string wordsId = "";
+    readonly StringBuilder words = new StringBuilder();
+    /// A turn has ended: how ("done", "stopped", "failed"), and what it said last in it. Told on a thread of its own,
+    /// outside the conversation's lock, so that whoever listens may tell this or another conversation something.
+    /// A turn that ends while commands it started still run in the background is not told: the tool goes on by
+    /// itself when they end, and what it says at the end of that is the turn's outcome ("I am running the tests,
+    /// I will report" is not).
+    public event Action<string, string> Turned;
+    /// A permission request arrived (id, kind, title, text); told on a thread of its own outside the lock so an
+    /// automated listener (such as a read-only peer consultant) can call Answer immediately.
+    public event Action<string, string, string, string> AskedFor;
+    protected void Note(string text) { Event(new Dictionary<string, object> { { "t", "note" }, { "text", text }, { "at", Now() } }); }
+    protected void TurnEndedQuiet(string how, string error) {
+        string shownError = error ?? "";
+        string failureKind = "";
+        if (how == "failed" && !String.IsNullOrEmpty(shownError)) {
+            var info = TurnFailures.Classify(shownError);
+            failureKind = info.Kind ?? "";
+            string formatted = TurnFailures.FormatTurnError(shownError);
+            if (!String.IsNullOrEmpty(formatted)) shownError = formatted;
+        }
+        LastError = shownError;
+        LastOutcome = how ?? "";
+        var turn = new Dictionary<string, object> { { "t", "turn" }, { "end", how }, { "at", Now() } };
+        if (!String.IsNullOrEmpty(shownError)) turn["error"] = shownError;
+        if (!String.IsNullOrEmpty(failureKind) && failureKind != "unknown") turn["failure_kind"] = failureKind;
+        Event(turn);
+        stopping = false;
+    }
+    protected void TurnEnded(string how, string error) {
+        TurnEndedQuiet(how, error);
+        var turned = Turned;
+        if (turned != null) {
+            string said = words.ToString();
+            if (how == "failed" && !String.IsNullOrEmpty(error)) {
+                if (String.IsNullOrWhiteSpace(said)) said = error;
+                else if (said.IndexOf(error, StringComparison.OrdinalIgnoreCase) < 0) said = said + "\n" + error;
+            }
+            ThreadPool.QueueUserWorkItem(_ => { try { turned(how, said); } catch (Exception) { } });
+        }
+    }
+    protected string Ask(object request, string kind, string title, string text, bool always, IList<string> choices = null, Action<string> onReply = null) {
+        var detail = ApprovalDetail.Inspect(kind, title, text);
+        string body = detail.Full;
+        var asked = new Asked { Id = Guid.NewGuid().ToString("N").Substring(0, 16), Request = request, Kind = kind, Text = (title + (body.Length > 0 ? "\n" + body : "")).Trim(), Always = always, OnReply = onReply };
+        var options = new List<object>();
+        if (choices != null && choices.Count > 0) {
+            asked.Choices.AddRange(choices);
+            for (int i = 0; i < choices.Count; i++) options.Add(new Dictionary<string, object> { { "id", "choice:" + i }, { "label", choices[i] } });
+        } else {
+            options.Add(new Dictionary<string, object> { { "id", "allow" }, { "label", "允许" } });
+            if (always) options.Add(new Dictionary<string, object> { { "id", "always" }, { "label", "总是允许" } });
+        }
+        options.Add(new Dictionary<string, object> { { "id", "deny" }, { "label", choices != null && choices.Count > 0 ? "不回答" : "拒绝" } });
+        asks[asked.Id] = asked;
+        var ev = new Dictionary<string, object> { { "t", "ask" }, { "id", asked.Id }, { "kind", kind }, { "title", title }, { "text", Cut(body, 4000) }, { "options", options } };
+        if (detail.Risk == "high") {
+            ev["risk"] = "high";
+            if (!String.IsNullOrEmpty(detail.RiskReason)) ev["risk_reason"] = detail.RiskReason;
+        }
+        if (!String.IsNullOrEmpty(detail.Command)) ev["command"] = detail.Command;
+        if (!String.IsNullOrEmpty(detail.Preview)) ev["preview"] = detail.Preview;
+        Event(ev);
+        State("confirm");
+        var askedFor = AskedFor;
+        if (askedFor != null) { string aid = asked.Id, ak = kind ?? "", at = title ?? "", ax = body ?? ""; ThreadPool.QueueUserWorkItem(_ => { try { askedFor(aid, ak, at, ax); } catch (Exception) { } }); }
+        return asked.Id;
+    }
+    void Spoken(string whole, string more = null) {
+        string text = whole ?? (Said + more);
+        string line = text.Split('\n').Select(one => one.Trim()).LastOrDefault(one => one.Length > 0) ?? "";
+        if (whole != null || line.Length > 0) Said = line.Length > 200 ? line.Substring(0, 200) : line;
+    }
+    /// What a step gave back, for a step whose output was not passed on as it came: normalized terminal output
+    /// with head-tail folding so both the initial root-cause lines and the trailing summary stay visible.
+    public static string Shown(string back) {
+        back = ProcessText.NormalizeTerminal(back ?? "").Trim('\n', '\r');
+        if (back.Length == 0) return "";
+        if (back.Length > 6000) back = ProcessText.FoldHeadTail(back, 6000);
+        var lines = back.Split('\n');
+        if (lines.Length > 48) {
+            int head = 16, tail = 30;
+            int omitted = lines.Length - head - tail;
+            back = String.Join("\n", lines.Take(head))
+                + "\n…（已折叠中间 " + omitted + " 行，共 " + lines.Length + " 行）…\n"
+                + String.Join("\n", lines.Skip(lines.Length - tail));
+        }
+        return back;
+    }
+    protected static string Cut(string text, int most) { return ProcessText.TruncateSafe(text, most, "…"); }
+    /// A step named as the tools' windows name it: what it is, and what for, where the tool says it.
+    public static string Brief(object name, object given) {
+        var input = given as Dictionary<string, object>; string about = "";
+        foreach (string key in new[] { "description", "command", "file_path", "path", "pattern", "query", "url" }) { about = At(input, key) as string ?? ""; if (about.Length > 0) break; }
+        return (Convert.ToString(name) + (about.Length > 0 ? "：" + (about.Length > 160 ? about.Substring(0, 160) : about) : "")).Trim();
+    }
+    protected static object At(object from, string key) { var d = from as Dictionary<string, object>; object v; return d != null && d.TryGetValue(key, out v) ? v : null; }
+    protected static string Text(object from, string key) { return At(from, key) as string ?? ""; }
+    protected static IEnumerable<object> Many(object from, string key) { var v = At(from, key) as IEnumerable; return v == null || v is string ? new object[0] : v.Cast<object>(); }
+}
+
+/// Claude Code in `--print` mode with JSON lines both ways, as its SDK drives it. It is told what to say on its
+/// standard input, a stop as a control request (`interrupt`), and it asks this program, not a person at the
+/// computer, whether a step may run (`--permission-prompt-tool stdio`: a `can_use_tool` request, answered with the
+/// decision). Run on Claude Code 2.1.283 (docs/PROTOCOL.md, "Chats").
+public sealed class ClaudeChat : Chat {
+    bool backgroundWork;
+    public ClaudeChat(string folder, Action<string> emit) : base("claude", folder, emit) { }
+    string messageId = "";
+    readonly HashSet<string> streamed = new HashSet<string>();       // messages whose text came in pieces
+    readonly Dictionary<int, string> blocks = new Dictionary<int, string>();     // block index -> item, in the message being written
+    readonly Dictionary<string, string> steps = new Dictionary<string, string>();   // tool_use id -> item
+    readonly Queue<KeyValuePair<string, string>> said = new Queue<KeyValuePair<string, string>>();   // what the phone said, and its number, until it is given back
+    sealed class Queued { public string Text, Id; public IList<Attachment> Attachments; }
+    readonly Queue<Queued> afterStop = new Queue<Queued>();
+    int requests;
+
+    public static string Arguments(string session, bool resume, string mode, string mcpConfig = null, string model = "", string effort = "") {
+        return "-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --replay-user-messages --permission-prompt-tool stdio"
+            + (resume ? " --resume " : " --session-id ") + session
+            + (mode == "read" ? " --permission-mode plan" : mode == "edit" ? " --permission-mode acceptEdits" : "")
+            + (!String.IsNullOrEmpty(mcpConfig) ? " --mcp-config \"" + mcpConfig + "\"" : "")
+            + (!String.IsNullOrEmpty(model) ? " --model " + model : "")      // (a safe name, Models.Valid)
+            + (!String.IsNullOrEmpty(effort) ? " --effort " + effort : "");  // (a safe tier, Models.ValidEffort)
+    }
+    protected override void Begin(string launcher, string session, bool resume, string mode) {
+        if (session.Length == 0) { if (resume) throw new ArgumentException("对话编号无效"); session = Guid.NewGuid().ToString(); }
+        if (!Regex.IsMatch(session, @"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z")) throw new ArgumentException("对话编号无效");
+        lock (gate) Known(session);
+        string cfg = mcp != null && !String.IsNullOrEmpty(mcp.ConfigFile) ? mcp.ConfigFile : null;
+        var extraEnv = cfg != null ? new Dictionary<string, string> { { "MCP_TOOL_TIMEOUT", "300000" } } : null;
+        Run(launcher, Arguments(session, resume, mode, cfg, model, effort), extraEnv);
+        Send(new Dictionary<string, object> { { "type", "control_request" }, { "request_id", "init-" + (++requests) }, { "request", new Dictionary<string, object> { { "subtype", "initialize" } } } });
+        lock (gate) State("idle");
+    }
+    protected override void SayCore(string text, string id, IList<Attachment> attachments) {
+        string shown = Attachments.WithText(text, attachments);
+        lock (gate) {
+            if (Closed || Status == "ended") throw new InvalidOperationException("对话已结束");
+            if (stopping) {
+                afterStop.Enqueue(new Queued { Text = text, Id = id ?? "", Attachments = attachments });
+                if (Status != "confirm") State("busy");
+                return;
+            }
+            said.Enqueue(new KeyValuePair<string, string>(shown, id ?? ""));
+            if (Status != "confirm") State("busy");
+        }
+        SendUser(shown, attachments);
+    }
+    void SendUser(string shown, IList<Attachment> attachments) {
+        object content = attachments != null && attachments.Count > 0 ? (object)Attachments.ClaudeContent(shown, attachments) : shown;
+        Send(new Dictionary<string, object> { { "type", "user" }, { "message", new Dictionary<string, object> { { "role", "user" }, { "content", content } } } });
+    }
+    public override void Stop() {
+        lock (gate) { if (Status != "busy" && Status != "confirm") throw new InvalidOperationException("它现在没有在执行"); stopping = true; afterStop.Clear(); }
+        CancelConfirmations();
+        Send(new Dictionary<string, object> { { "type", "control_request" }, { "request_id", "stop-" + (++requests) }, { "request", new Dictionary<string, object> { { "subtype", "interrupt" } } } });
+    }
+    protected override void Received(Dictionary<string, object> m) {
+        string type = Text(m, "type");
+        if (type == "system") {
+            if (Text(m, "subtype") == "init") Known(Text(m, "session_id"));
+            else if (Text(m, "subtype") == "status" && Text(m, "status") == "requesting" && Status == "idle") State("busy");
+            // the commands it runs in the background (Claude Code 2.1.322: the whole list, each time it changes); when
+            // one ends it goes on by itself, in a turn of its own
+            else if (Text(m, "subtype") == "background_tasks_changed") {
+                // Watchers stay alive across turns. An awaited agent reports into its tool
+                // call. Neither produces a later turn for the collaboration to wait for.
+                backgroundWork = Many(m, "tasks").Any(task => !true.Equals(At(task, "ambient")) && !true.Equals(At(task, "awaited")));
+            }
+            return;
+        }
+        if (type == "stream_event") { Streamed(At(m, "event")); return; }
+        if (type == "assistant") { Whole(At(m, "message")); return; }
+        if (type == "user") { Came(m); return; }
+        if (type == "control_request") { Permission(m); return; }
+        // the answer to `initialize` names the models it offers (`models`: value, displayName, supportedEffortLevels), as its SDK reads them
+        if (type == "control_response") {
+            var response = At(m, "response");
+            if (Text(response, "request_id").StartsWith("init-", StringComparison.Ordinal) && At(At(response, "response"), "models") != null) {
+                var rawModels = Many(At(response, "response"), "models").ToList();
+                var defaultEntry = rawModels.FirstOrDefault(one => Text(one, "value") == "default");
+                string defaultResolved = defaultEntry != null ? Text(defaultEntry, "resolvedModel") : "";
+                bool markedDefault = false;
+                var choices = new List<Models.Choice>();
+                foreach (var one in rawModels) {
+                    string val = Text(one, "value");
+                    if (val == "default") continue;
+                    bool supportsEffort = !false.Equals(At(one, "supportsEffort"));
+                    var efforts = supportsEffort ? Many(one, "supportedEffortLevels").Select(Convert.ToString).ToArray() : new string[0];
+                    bool isDefault = !markedDefault && defaultResolved.Length > 0 && Text(one, "resolvedModel") == defaultResolved;
+                    if (isDefault) markedDefault = true;
+                    choices.Add(new Models.Choice { Id = val, Label = Text(one, "displayName"), Efforts = efforts, IsDefault = isDefault });
+                }
+                Offer(choices);
+            }
+            else if (listing && Text(response, "request_id").StartsWith("init-", StringComparison.Ordinal)) Offer(null);
+            return;
+        }
+        if (type == "control_cancel_request") { Withdrawn(Text(m, "request_id")); return; }
+        // with each turn, how much of the account's limits is used (Claude Code 2.1.322)
+        if (type == "rate_limit_event") { if (quotas != null) quotas.Note("claude", Quotas.FromClaudeEvent(At(m, "rate_limit_info"))); return; }
+        if (type == "result") {
+            string subtype = Text(m, "subtype");
+            bool ok = subtype == "success" && !true.Equals(At(m, "is_error"));
+            if (stopping && afterStop.Count > 0) {
+                TurnEndedQuiet("stopped", "");
+                blocks.Clear();
+                var texts = new List<string>();
+                var allAttachments = new List<Attachment>();
+                string firstId = "";
+                while (afterStop.Count > 0) {
+                    var next = afterStop.Dequeue();
+                    string piece = Attachments.WithText(next.Text, next.Attachments);
+                    if (piece.Length > 0) texts.Add(piece);
+                    if (next.Attachments != null) allAttachments.AddRange(next.Attachments);
+                    if (firstId.Length == 0 && next.Id.Length > 0) firstId = next.Id;
+                }
+                if (texts.Count > 0) {
+                    string merged = String.Join("\n\n", texts.ToArray());
+                    said.Enqueue(new KeyValuePair<string, string>(merged, firstId));
+                    SendUser(merged, allAttachments.Count > 0 ? allAttachments : null);
+                }
+                State(asks.Count > 0 ? "confirm" : "busy");
+                return;
+            }
+            blocks.Clear();
+            if (ok && backgroundWork && !stopping) {
+                TurnEndedQuiet("done", "");
+                State(asks.Count > 0 ? "confirm" : "busy", asks.Count > 0 ? "" : "monitoring");
+                return;
+            }
+            TurnEnded(stopping && !ok ? "stopped" : ok ? "done" : "failed", ok || stopping ? "" : Text(m, "result").Length > 0 ? Cut(Text(m, "result"), 600) : subtype);
+            State(asks.Count > 0 ? "confirm" : "idle");
+        }
+    }
+    void Streamed(object e) {
+        string type = Text(e, "type");
+        if (type == "message_start") { messageId = Text(At(e, "message"), "id"); blocks.Clear(); if (Status == "idle") State("busy"); return; }
+        int index = Convert.ToInt32(At(e, "index") ?? -1);
+        if (type == "content_block_start") {
+            var block = At(e, "content_block"); string kind = Text(block, "type");
+            if (kind == "text" || kind == "thinking") {
+                string id = messageId + ":" + index;
+                blocks[index] = id;
+                Item(id, kind == "text" ? "text" : "thought", Text(block, kind));
+                streamed.Add(messageId);
+            }
+            return;
+        }
+        if (type == "content_block_delta") {
+            string id; if (!blocks.TryGetValue(index, out id)) return;
+            var delta = At(e, "delta");
+            Append("more", id, Text(delta, "text") + Text(delta, "thinking"));
+        }
+    }
+    // A message as a whole: its steps (and its text, where it did not come in pieces)
+    void Whole(object message) {
+        string id = Text(message, "id");
+        foreach (object part in Many(message, "content")) {
+            string kind = Text(part, "type");
+            if (kind == "tool_use") {
+                string use = Text(part, "id"), item = "step-" + use;
+                if (steps.ContainsKey(use)) continue;
+                steps[use] = item;
+                string toolName = Text(part, "name");
+                var input = At(part, "input");
+                var more = new Dictionary<string, object> { { "name", toolName }, { "state", "run" } };
+                string title, own = toolName.StartsWith("mcp__" + Peers.ServerName + "__", StringComparison.Ordinal) ? Peers.OwnTool(toolName) : "";
+                if (own.Length > 0) {
+                    string detail;
+                    title = Peers.StepOf(own, input, out detail);
+                    if (detail.Length > 0) more["detail"] = Cut(detail, 2000);
+                } else {
+                    title = Brief(At(part, "name"), input);
+                    string command = Text(input, "command");
+                    if (command.Length > 0) more["detail"] = Cut(command, 2000);
+                    else if (toolName == "Edit" || toolName == "Write" || toolName == "MultiEdit") more["detail"] = Text(input, "file_path");
+                }
+                Item(item, "step", title, more);
+            } else if (kind == "text" && !streamed.Contains(id) && Text(part, "text").Trim().Length > 0) {
+                Item(id + ":t" + Guid.NewGuid().ToString("N").Substring(0, 6), "text", Text(part, "text"));
+            }
+        }
+    }
+    // what the tool was given: the phone's words given back, and what came of each step
+    void Came(Dictionary<string, object> m) {
+        var message = At(m, "message"); object content = At(message, "content");
+        if (content is string) { Spoke((string)content, m); return; }
+        foreach (object part in Many(message, "content")) {
+            string kind = Text(part, "type");
+            if (kind == "text") { string text = Text(part, "text"); if (!text.StartsWith("[Request interrupted", StringComparison.Ordinal)) Spoke(text, m); }
+            else if (kind == "tool_result") {
+                string item; if (!steps.TryGetValue(Text(part, "tool_use_id"), out item)) continue;
+                object back = At(part, "content");
+                string text = back as string ?? String.Join("\n", (back as IEnumerable ?? new object[0]).Cast<object>().Select(one => Text(one, "text")));
+                Done(item, !true.Equals(At(part, "is_error")), text);
+            }
+        }
+    }
+    void Spoke(string text, Dictionary<string, object> m) {
+        if (text.Trim().Length == 0 || true.Equals(At(m, "isSynthetic"))) return;
+        string from = "";
+        // the oldest message of the phone's that has not come back: it is this one, where the words are the same
+        if (said.Count > 0 && said.Peek().Key.Trim() == text.Trim()) from = said.Dequeue().Value;
+        var more = new Dictionary<string, object>();
+        if (from.Length > 0) more["op"] = from;
+        string id = Text(m, "uuid");
+        Item(id.Length > 0 ? "user-" + id : "user-" + Guid.NewGuid().ToString("N"), "user", text, more);
+    }
+    void Permission(Dictionary<string, object> m) {
+        var request = At(m, "request");
+        string id = Text(m, "request_id");
+        if (Text(request, "subtype") != "can_use_tool") {
+            // nothing else is asked of this program: it is refused, so that the tool does not wait for ever
+            Respond(id, null, "不支持的请求");
+            return;
+        }
+        string name = Text(request, "tool_name"), shown = Text(request, "display_name");
+        var input = At(request, "input");
+        // Built-in Pocket Agents MCP tools run through Pocket Agents's own controls (`ask_ai` is read-only; `start_collaboration`
+        // shows Pocket Agents's own confirmation card; a task given out never works more widely than this conversation).
+        if (mcp != null && name.StartsWith("mcp__" + mcp.Name + "__", StringComparison.Ordinal) && Peers.OwnTool(name).Length > 0) {
+            Respond(id, new Dictionary<string, object> { { "behavior", "allow" }, { "updatedInput", input ?? new Dictionary<string, object>() } }, null);
+            return;
+        }
+        if (name == "AskUserQuestion") {
+            var questions = Many(input, "questions").ToList();
+            if (questions.Count == 1 && !true.Equals(At(questions[0], "multiSelect"))) {
+                var labels = Many(questions[0], "options").Select(one => Text(one, "label")).Where(one => one.Length > 0).ToList();
+                if (labels.Count > 0) { Ask(m, "question", Text(questions[0], "question"), "", false, labels); return; }
+            }
+        }
+        string title = name == "ExitPlanMode" ? "开始按计划执行？" : (shown.Length > 0 ? shown : name);
+        string text = name == "ExitPlanMode" ? Text(input, "plan") : Text(input, "command").Length > 0 ? Text(input, "command") : Text(input, "file_path").Length > 0 ? Text(input, "file_path") : json.Serialize(input ?? new object());
+        string about = Text(request, "description");
+        if (about.Length > 0 && about != text) text = about + "\n" + text;
+        var suggestion = ClaudePermissions.Select(At(request, "permission_suggestions"), true);
+        if (suggestion != null) text = ClaudePermissions.Detail(suggestion) + "\n\n" + text;
+        Ask(m, name == "ExitPlanMode" ? "plan" : "tool", title, text, suggestion != null);
+    }
+    void Withdrawn(string request) {
+        foreach (var one in asks.Values.Where(a => Text(a.Request, "request_id") == request).ToArray()) {
+            asks.Remove(one.Id);
+            Event(new Dictionary<string, object> { { "t", "answered" }, { "id", one.Id }, { "decision", "gone" } });
+        }
+        if (asks.Count == 0 && Status == "confirm") State("busy");
+    }
+    protected override void Reply(Asked asked, string decision) {
+        var m = (Dictionary<string, object>)asked.Request;
+        var request = At(m, "request");
+        object input = At(request, "input") ?? new Dictionary<string, object>();
+        Dictionary<string, object> answer;
+        if (decision.StartsWith("choice:", StringComparison.Ordinal)) {
+            var question = Many(input, "questions").First();
+            var given = new Dictionary<string, object>((Dictionary<string, object>)input);
+            given["answers"] = new Dictionary<string, object> { { Text(question, "question"), asked.Choices[Int32.Parse(decision.Substring(7))] } };
+            answer = new Dictionary<string, object> { { "behavior", "allow" }, { "updatedInput", given } };
+        }
+        else if (decision == "deny") answer = new Dictionary<string, object> { { "behavior", "deny" }, { "message", "用户在手机上拒绝了这一步" } };
+        else {
+            answer = new Dictionary<string, object> { { "behavior", "allow" }, { "updatedInput", input } };
+            if (decision == "always") {
+                var suggestion = ClaudePermissions.Select(At(request, "permission_suggestions"), true);
+                if (suggestion == null) throw new ArgumentException("这个请求不能设为总是允许");
+                answer["updatedPermissions"] = new object[] { suggestion };
+            }
+        }
+        Respond(Text(m, "request_id"), answer, null);
+    }
+    void Respond(string request, object answer, string error) {
+        var response = new Dictionary<string, object> { { "request_id", request } };
+        if (error == null) { response["subtype"] = "success"; response["response"] = answer; }
+        else { response["subtype"] = "error"; response["error"] = error; }
+        Send(new Dictionary<string, object> { { "type", "control_response" }, { "response", response } });
+    }
+}
+
+/// Shared JSON-RPC-over-stdio transport for structured chat drivers (Codex `app-server`, ACP servers like `agy acp`).
+/// Handles request numbering, response routing, cleanup on send failure/exit, and server request replies.
+public abstract class JsonRpcChat : Chat {
+    int next;
+    readonly Dictionary<int, Action<Dictionary<string, object>>> waiting = new Dictionary<int, Action<Dictionary<string, object>>>();
+    SharedServerPool sharedPool;
+    SharedServerPool.Lease sharedLease;
+    string boundSharedSession = "";
+    Action<Dictionary<string, object>> sharedListener;
+
+    protected JsonRpcChat(string tool, string folder, Action<string> emit) : base(tool, folder, emit) { }
+    protected virtual bool UseJsonRpcVersion { get { return false; } }
+    public void AttachSharedPool(SharedServerPool pool) { sharedPool = pool; }
+    protected bool HasSharedLease { get { return sharedLease != null; } }
+
+    protected bool TryAcquireSharedServer(string key, Func<SharedRpcServer> spawn) {
+        if (sharedPool == null || String.IsNullOrEmpty(key) || spawn == null) return false;
+        sharedLease = sharedPool.Acquire(key, spawn);
+        sharedListener = msg => {
+            lock (gate) {
+                if (Closed) return;
+                Received(msg);
+            }
+        };
+        sharedLease.Server.AddFallbackListener(sharedListener);
+        return true;
+    }
+
+    protected void BindSharedSession(string sessionId) {
+        if (sharedLease == null || String.IsNullOrEmpty(sessionId)) return;
+        if (boundSharedSession.Length > 0 && boundSharedSession != sessionId) sharedLease.Server.UnregisterSession(boundSharedSession);
+        boundSharedSession = sessionId;
+        sharedLease.Server.RegisterSession(sessionId, sharedListener);
+        sharedLease.Server.RemoveFallbackListener(sharedListener);
+    }
+
+    Dictionary<string, object> Envelope() {
+        var m = new Dictionary<string, object>();
+        if (UseJsonRpcVersion) m["jsonrpc"] = "2.0";
+        return m;
+    }
+    protected void Call(string method, object given, Action<Dictionary<string, object>> answered) {
+        if (sharedLease != null) {
+            sharedLease.Server.Call(method, given, m => { lock (gate) { if (!Closed && answered != null) answered(m); } });
+            return;
+        }
+        int id;
+        lock (gate) { id = ++next; waiting[id] = answered; }
+        var m2 = Envelope(); m2["id"] = id; m2["method"] = method; m2["params"] = given;
+        try { Send(m2); }
+        catch { lock (gate) waiting.Remove(id); throw; }
+    }
+    protected void Notify(string method, object given) {
+        if (sharedLease != null) { sharedLease.Server.Notify(method, given); return; }
+        var m = Envelope(); m["method"] = method; m["params"] = given;
+        Send(m);
+    }
+    protected void RespondResult(object id, object result) {
+        if (sharedLease != null) { sharedLease.Server.RespondResult(id, result); return; }
+        var m = Envelope(); m["id"] = id; m["result"] = result;
+        Send(m);
+    }
+    protected void Refuse(object id, string why) {
+        if (sharedLease != null) { sharedLease.Server.RespondResult(id, new Dictionary<string, object>()); return; }
+        var m = Envelope(); m["id"] = id; m["error"] = new Dictionary<string, object> { { "code", -32601 }, { "message", why } };
+        Send(m);
+    }
+    protected override void OnEnded() {
+        waiting.Clear();
+        if (sharedLease != null) {
+            try {
+                if (boundSharedSession.Length > 0) sharedLease.Server.UnregisterSession(boundSharedSession);
+                if (sharedListener != null) sharedLease.Server.RemoveFallbackListener(sharedListener);
+                sharedLease.Dispose();
+            } catch { }
+            sharedLease = null;
+            boundSharedSession = "";
+        }
+    }
+    protected override void Received(Dictionary<string, object> m) {
+        object id = At(m, "id"); string method = Text(m, "method");
+        if (id != null && method.Length == 0) {
+            int number; Action<Dictionary<string, object>> answered;
+            if (Int32.TryParse(Convert.ToString(id), out number) && waiting.TryGetValue(number, out answered)) { waiting.Remove(number); answered(m); }
+            return;
+        }
+        var p = At(m, "params");
+        if (id != null) { Requested(id, method, p); return; }
+        Notified(method, p);
+    }
+    protected abstract void Requested(object id, string method, object p);
+    protected abstract void Notified(string method, object p);
+}
+
+/// Codex through `codex app-server`: JSON-RPC on its standard input and output, one conversation ("thread") a
+/// program here. What is said starts a turn (`turn/start`), or joins the one at work (`turn/steer`); a stop is
+/// `turn/interrupt`; the steps it wants to run and the files it wants to change are asked of this program as
+/// requests, answered with the decision. Run on Codex 0.163.0 (docs/PROTOCOL.md, "Chats").
+public sealed class CodexChat : JsonRpcChat {
+    public CodexChat(string folder, Action<string> emit) : base("codex", folder, emit) { }
+    string turn = "";
+    string mode = "";
+    sealed class Early {
+        public string Text, Id;
+        public IList<Attachment> Attachments;
+    }
+    readonly List<Early> early = new List<Early>();     // said before the conversation was there
+    readonly List<Early> afterStop = new List<Early>(); // said while the current turn is being interrupted
+
+    static string TomlString(string value) {
+        value = value ?? "";
+        if (value.IndexOf('\'') < 0 && value.IndexOf('\n') < 0 && value.IndexOf('\r') < 0) return "'" + value + "'";
+        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
+    }
+    public static string Arguments(McpServer mcp) {
+        if (mcp == null || String.IsNullOrEmpty(mcp.Command)) return "app-server";
+        string prefix = "mcp_servers." + mcp.Name + ".";
+        string argsArray = "[" + String.Join(",", mcp.Args.Select(TomlString)) + "]";
+        return "app-server"
+            + " -c \"" + prefix + "command=" + TomlString(mcp.Command).Replace("\"", "\\\"") + "\""
+            + " -c \"" + prefix + "args=" + argsArray.Replace("\"", "\\\"") + "\""
+            + " -c \"" + prefix + "tool_timeout_sec=300\""
+            + " -c \"" + prefix + "startup_timeout_sec=20\"";
+    }
+    protected override void Begin(string launcher, string session, bool resume, string mode) {
+        this.mode = mode;
+        if (!resume) session = "";
+        if (session.Length > 0 && !SessionLocks.IsUuid(session)) throw new ArgumentException("对话编号无效");
+        string codexArgs = Arguments(mcp);
+        string codexStamp = CodexModels.ConfigFingerprint(CodexSessions.Home);
+        // Reuse a shared `codex app-server` when no per-conversation MCP override is attached.
+        if (mcp == null && TryAcquireSharedServer(SharedServerPool.MakeKey("codex", launcher, codexArgs, codexStamp), () => SharedRpcServer.Spawn(SharedServerPool.MakeKey("codex", launcher, codexArgs, codexStamp), launcher, codexArgs, Folder, false))) {
+            // Shared server already speaks JSON-RPC over stdio; proceed straight to session handshake.
+        } else {
+            Run(launcher, codexArgs);
+        }
+        var given = new Dictionary<string, object> { { "cwd", Folder } };
+        if (mode == "read") given["sandbox"] = "read-only"; else if (mode == "edit") given["sandbox"] = "workspace-write";
+        if (session.Length > 0) given["threadId"] = session;
+        if (model.Length > 0) given["model"] = model;       // (thread/start and thread/resume both take it)
+        if (effort.Length > 0) given["config"] = new Dictionary<string, object> { { "model_reasoning_effort", effort } };
+        Call("initialize", new Dictionary<string, object> { { "clientInfo", new Dictionary<string, object> { { "name", "remote-ai" }, { "title", "Pocket Agents" }, { "version", "1" } } } }, initAnswer => {
+            if (At(initAnswer, "error") != null) { Unopened("Codex 初始化失败：" + Text(At(initAnswer, "error"), "message"), early.Count > 0); return; }
+            Notify("initialized", new Dictionary<string, object>());
+            if (listing) {
+                ListCodexModels();
+                return;
+            }
+            Call(session.Length > 0 ? "thread/resume" : "thread/start", given, answer => {
+                string thread = Text(At(At(answer, "result"), "thread"), "id");
+                if (thread.Length == 0) { Unopened("Codex 没有打开这段对话：" + Text(At(answer, "error"), "message"), early.Count > 0); early.Clear(); return; }
+                Known(thread);
+                BindSharedSession(thread);
+                State(Status == "busy" ? "busy" : "idle");
+                if (early.Count > 0) {
+                    var batch = early.ToArray();
+                    early.Clear();
+                    StartBatch(batch);
+                }
+            });
+        });
+    }
+    void ListCodexModels() {
+        var collected = new List<Models.Choice>();
+        Dictionary<string, object> config = null;
+        bool configDone = false, modelsDone = false, finished = false;
+        Action<bool> tryFinish = force => {
+            Models.Choice[] snapshot;
+            Dictionary<string, object> cfg;
+            lock (gate) {
+                if (finished || !modelsDone || (!configDone && !force)) return;
+                finished = true;
+                snapshot = collected.ToArray();
+                cfg = config;
+            }
+            Task.Run(() => Offer(CodexModels.Resolve(snapshot, cfg)));
+        };
+        Call("config/read", new Dictionary<string, object> { { "includeLayers", false } }, answer => {
+            lock (gate) {
+                config = At(At(answer, "result"), "config") as Dictionary<string, object>;
+                configDone = true;
+            }
+            tryFinish(false);
+        });
+        Action<string, int> fetchPage = null;
+        fetchPage = (cursor, page) => {
+            var req = new Dictionary<string, object>();
+            if (!String.IsNullOrEmpty(cursor)) req["cursor"] = cursor;
+            Call("model/list", req, answer => {
+                var result = At(answer, "result");
+                var items = Many(result, "data").Where(one => !(At(one, "hidden") is bool && (bool)At(one, "hidden")))
+                    .Select(one => new Models.Choice {
+                        Id = Text(one, "id").Length > 0 ? Text(one, "id") : Text(one, "model"),
+                        Label = Text(one, "displayName"),
+                        Efforts = Many(one, "supportedReasoningEfforts").Select(e => Text(e, "reasoningEffort")).Where(e => e.Length > 0).ToArray(),
+                        DefaultEffort = Text(one, "defaultReasoningEffort"),
+                        IsDefault = true.Equals(At(one, "isDefault"))
+                    }).ToArray();
+                string nextCursor = Text(result, "nextCursor");
+                bool more = nextCursor.Length > 0 && nextCursor != cursor && page < 10;
+                bool needGrace = false;
+                lock (gate) {
+                    collected.AddRange(items);
+                    if (!more) {
+                        modelsDone = true;
+                        needGrace = !configDone;
+                    }
+                }
+                if (more) {
+                    fetchPage(nextCursor, page + 1);
+                } else {
+                    tryFinish(false);
+                    if (needGrace) Task.Delay(1500).ContinueWith(_ => tryFinish(true));
+                }
+            });
+        };
+        fetchPage("", 1);
+    }
+    void StartBatch(Early[] batch) {
+        if (batch == null || batch.Length == 0) return;
+        if (batch.Length == 1) { Start(batch[0].Text, batch[0].Id, batch[0].Attachments); return; }
+        var texts = new List<string>();
+        var allAttachments = new List<Attachment>();
+        string firstId = "";
+        foreach (var one in batch) {
+            string piece = (one.Text ?? "").Trim();
+            if (piece.Length > 0) texts.Add(piece);
+            if (one.Attachments != null) allAttachments.AddRange(one.Attachments);
+            if (firstId.Length == 0 && one.Id.Length > 0) firstId = one.Id;
+        }
+        if (texts.Count > 0 || allAttachments.Count > 0)
+            Start(String.Join("\n\n", texts.ToArray()), firstId, allAttachments.Count > 0 ? allAttachments : null);
+    }
+    // The local Codex app-server probe could not complete a turn/start request on this machine.
+    // Per the protocol contract, keep the absolute-path text and omit native image blocks until verified.
+    static List<object> Words(string text, IList<Attachment> attachments = null) {
+        string shown = Attachments.WithText(text, attachments);
+        return new List<object> { new Dictionary<string, object> { { "type", "text" }, { "text", shown }, { "text_elements", new object[0] } } };
+    }
+    protected override void SayCore(string text, string id, IList<Attachment> attachments) {
+        lock (gate) {
+            if (Closed || Status == "ended") throw new InvalidOperationException("对话已结束");
+            if (Session.Length == 0) { early.Add(new Early { Text = text, Id = id ?? "", Attachments = attachments }); State("busy"); return; }
+            if (turn.Length > 0) {
+                if (stopping) { afterStop.Add(new Early { Text = text, Id = id ?? "", Attachments = attachments }); State("busy"); return; }
+                // it is at work: the words join the turn, as its own window's box does
+                Call("turn/steer", new Dictionary<string, object> { { "threadId", Session }, { "expectedTurnId", turn }, { "input", Words(text, attachments) }, { "clientUserMessageId", Client(id) } }, answer => {
+                    if (At(answer, "error") != null) Start(text, id, attachments);       // the turn had just ended: a new one
+                });
+                return;
+            }
+            Start(text, id, attachments);
+        }
+    }
+    static string Client(string id) { return String.IsNullOrEmpty(id) ? Guid.NewGuid().ToString("N") : id; }
+    void Start(string text, string id, IList<Attachment> attachments = null) {
+        State("busy");
+        var turnParams = new Dictionary<string, object> { { "threadId", Session }, { "input", Words(text, attachments) }, { "clientUserMessageId", Client(id) } };
+        if (model.Length > 0) turnParams["model"] = model;
+        if (effort.Length > 0) turnParams["effort"] = effort;
+        Call("turn/start", turnParams, answer => {
+            var error = At(answer, "error");
+            if (error != null) {
+                string msg = "Codex 没有收下这句话：" + Text(error, "message");
+                Note(msg);
+                if (turn.Length == 0) TurnEnded("failed", msg);
+                State(turn.Length > 0 ? "busy" : "idle");
+                return;
+            }
+            string started = Text(At(At(answer, "result"), "turn"), "id");
+            if (started.Length > 0 && turn.Length == 0) turn = started;
+        });
+    }
+    public override void Stop() {
+        lock (gate) {
+            if (turn.Length == 0) throw new InvalidOperationException("它现在没有在执行");
+            stopping = true;
+            afterStop.Clear();
+            Call("turn/interrupt", new Dictionary<string, object> { { "threadId", Session }, { "turnId", turn } }, _ => { });
+        }
+        CancelConfirmations();
+    }
+    protected override void Notified(string method, object p) {
+        switch (method) {
+            case "turn/started": turn = Text(At(p, "turn"), "id"); State(asks.Count > 0 ? "confirm" : "busy"); break;
+            case "turn/completed": {
+                var done = At(p, "turn"); string status = Text(done, "status");
+                if (Text(done, "id") == turn || turn.Length == 0) turn = "";
+                var queuedNext = afterStop.Count > 0 ? afterStop.ToArray() : null;
+                afterStop.Clear();
+                if (queuedNext != null && status == "interrupted") {
+                    TurnEndedQuiet("stopped", "");
+                    StartBatch(queuedNext);
+                    break;
+                }
+                TurnEnded(status == "completed" ? "done" : status == "interrupted" ? "stopped" : "failed", status == "failed" ? Text(At(done, "error"), "message") : "");
+                if (queuedNext != null) StartBatch(queuedNext);
+                State(asks.Count > 0 ? "confirm" : turn.Length > 0 ? "busy" : "idle");
+                break;
+            }
+            case "item/started": Started(At(p, "item")); break;
+            case "item/completed": Completed(At(p, "item")); break;
+            case "item/agentMessage/delta": Append("more", Text(p, "itemId"), Text(p, "delta")); break;
+            case "item/reasoning/summaryTextDelta": Thought(Text(p, "itemId"), Text(p, "delta")); break;
+            case "item/commandExecution/outputDelta": case "item/fileChange/outputDelta": Append("out", Text(p, "itemId"), Text(p, "delta")); break;
+            case "serverRequest/resolved": {
+                // answered elsewhere, or no longer wanted
+                string request = Convert.ToString(At(p, "requestId"));
+                foreach (var one in asks.Values.Where(a => Convert.ToString(At(a.Request, "id")) == request).ToArray()) {
+                    asks.Remove(one.Id);
+                    Event(new Dictionary<string, object> { { "t", "answered" }, { "id", one.Id }, { "decision", "gone" } });
+                }
+                if (asks.Count == 0 && Status == "confirm") State(turn.Length > 0 ? "busy" : "idle");
+                break;
+            }
+            case "error": Note(Text(At(p, "error"), "message").Length > 0 ? Text(At(p, "error"), "message") : "Codex 出错"); break;
+            case "account/rateLimits/updated": if (quotas != null) quotas.NoteCodexEvent(At(p, "rateLimits")); break;
+        }
+    }
+    readonly HashSet<string> thoughts = new HashSet<string>();
+    void Thought(string item, string text) {
+        if (!thoughts.Contains(item)) { thoughts.Add(item); Item(item, "thought", ""); }
+        Append("more", item, text);
+    }
+    void Started(object item) {
+        string type = Text(item, "type"), id = Text(item, "id");
+        if (type == "contextCompaction") {
+            if (Status == "busy") State("busy", "compacting");
+        }
+        else if (type == "userMessage") {
+            string text = String.Join("\n", Many(item, "content").Where(one => Text(one, "type") == "text").Select(one => Text(one, "text")));
+            var more = new Dictionary<string, object>();
+            if (Text(item, "clientId").Length > 0) more["op"] = Text(item, "clientId");
+            if (text.Length > 0) Item(id, "user", text, more);
+        }
+        else if (type == "agentMessage") Item(id, "text", Text(item, "text"));
+        else if (type == "commandExecution") {
+            var actions = Many(item, "commandActions").ToList();
+            string shortCommand = actions.Select(one => Text(one, "command")).FirstOrDefault(one => one.Length > 0) ?? Text(item, "command");
+            var reads = actions.Where(one => Text(one, "type") == "read").Select(one => Text(one, "name").Length > 0 ? Text(one, "name") : Text(one, "path")).Where(one => one.Length > 0).ToList();
+            string title = actions.Count > 0 && reads.Count == actions.Count ? "读取：" + String.Join("、", reads.Take(3)) + (reads.Count > 3 ? " 等 " + reads.Count + " 个文件" : "") : "运行：" + Cut(shortCommand, 160);
+            Item(id, "step", title, new Dictionary<string, object> { { "name", "shell" }, { "detail", Cut(shortCommand, 2000) }, { "state", "run" } });
+        }
+        else if (type == "fileChange") {
+            var names = Many(item, "changes").Select(one => Text(one, "path")).Where(one => one.Length > 0).Select(one => one.Substring(one.LastIndexOfAny(new[] { '/', '\\' }) + 1)).ToList();
+            Item(id, "step", "修改：" + (names.Count > 0 ? String.Join("、", names.Take(3)) + (names.Count > 3 ? " 等 " + names.Count + " 个文件" : "") : "文件"), new Dictionary<string, object> { { "name", "edit" }, { "state", "run" } });
+        }
+        else if (type == "mcpToolCall") {
+            string toolName = Text(item, "tool");
+            var more = new Dictionary<string, object> { { "name", "mcp" }, { "state", "run" } };
+            string title;
+            if (Text(item, "server") == Peers.ServerName && Array.IndexOf(Peers.ToolNames, toolName) >= 0) {
+                string detail;
+                title = Peers.StepOf(toolName, At(item, "arguments"), out detail);
+                if (detail.Length > 0) more["detail"] = Cut(detail, 2000);
+            } else {
+                title = Text(item, "server") + "：" + toolName;
+            }
+            Item(id, "step", title, more);
+        }
+        else if (type == "webSearch") Item(id, "step", "搜索：" + Text(item, "query"), new Dictionary<string, object> { { "name", "search" }, { "state", "run" } });
+        else if (type == "dynamicToolCall" || type == "collabAgentToolCall") Item(id, "step", Text(item, "tool"), new Dictionary<string, object> { { "name", "tool" }, { "state", "run" } });
+    }
+    void Completed(object item) {
+        string type = Text(item, "type"), id = Text(item, "id");
+        if (type == "contextCompaction") {
+            if (WorkingMode == "compacting") State("busy");
+        }
+        else if (type == "commandExecution") {
+            object code = At(item, "exitCode"); string status = Text(item, "status");
+            string back = Text(item, "aggregatedOutput");
+            bool ok = status == "completed" && (code == null || Convert.ToString(code) == "0");
+            Done(id, ok, (code != null && Convert.ToString(code) != "0" ? "（退出码 " + code + "）\n" : status == "declined" ? "（已拒绝）\n" : "") + back);
+        }
+        else if (type == "fileChange") {
+            var diffs = Many(item, "changes").Select(one => Text(one, "path") + "\n" + Text(one, "diff")).ToList();
+            Done(id, Text(item, "status") == "completed", String.Join("\n", diffs));
+        }
+        else if (type == "mcpToolCall") {
+            bool ok = Text(item, "status") == "completed" && At(item, "error") == null && !true.Equals(At(At(item, "result"), "isError"));
+            string back = At(item, "error") != null ? Text(At(item, "error"), "message") : McpText(At(item, "result"));
+            Done(id, ok, back);
+        }
+        else if (type == "webSearch" || type == "dynamicToolCall" || type == "collabAgentToolCall") Done(id, Text(item, "status") != "failed", "");
+        else if (type == "agentMessage") Settled(id, Text(item, "text"));
+        else if (type == "reasoning" && !thoughts.Contains(id)) {
+            string summary = String.Join("\n\n", Many(item, "summary").Select(one => one as string ?? Text(one, "text")).Where(one => !String.IsNullOrWhiteSpace(one)));
+            if (summary.Length > 0) { thoughts.Add(id); Item(id, "thought", summary); }
+        }
+    }
+    protected override void Requested(object id, string method, object p) {
+        var request = new Dictionary<string, object> { { "id", id }, { "method", method }, { "params", p } };
+        if (method == "item/commandExecution/requestApproval" || method == "execCommandApproval") {
+            string command = Text(p, "command"); var actions = Many(p, "commandActions").Select(one => Text(one, "command")).Where(one => one.Length > 0).ToList();
+            string reason = Text(p, "reason");
+            Ask(request, "command", "运行命令", (reason.Length > 0 ? reason + "\n" : "") + (actions.Count > 0 ? String.Join("\n", actions) : command), true);
+        }
+        else if (method == "item/fileChange/requestApproval" || method == "applyPatchApproval") {
+            string reason = Text(p, "reason");
+            Ask(request, "edit", "修改文件", reason.Length > 0 ? reason : Text(p, "grantRoot"), true);
+        }
+        else if (method == "item/tool/requestUserInput") {
+            var questions = Many(p, "questions").ToList();
+            var labels = questions.Count == 1 ? Many(questions[0], "options").Select(one => Text(one, "label")).Where(one => one.Length > 0).ToList() : new List<string>();
+            if (labels.Count > 0) Ask(request, "question", Text(questions[0], "question"), "", false, labels);
+            else Refuse(id, "手机上不能回答这个问题");
+        }
+        else if (mcp != null && method.IndexOf("mcp", StringComparison.OrdinalIgnoreCase) >= 0 && Text(p, "server") == mcp.Name) {
+            RespondResult(id, new Dictionary<string, object> { { "decision", "accept" } });
+        }
+        else Refuse(id, "Pocket Agents 不支持这个请求");
+    }
+    string McpText(object result) {
+        if (result == null) return "";
+        if (result is string) return (string)result;
+        var parts = Many(result, "content").Select(one => Text(one, "text")).Where(t => t.Length > 0).ToList();
+        return parts.Count > 0 ? String.Join("\n", parts) : json.Serialize(result);
+    }
+    protected override void Reply(Asked asked, string decision) {
+        var request = (Dictionary<string, object>)asked.Request;
+        string method = Text(request, "method");
+        object result;
+        if (decision.StartsWith("choice:", StringComparison.Ordinal)) {
+            var question = Many(At(request, "params"), "questions").First();
+            result = new Dictionary<string, object> { { "answers", new Dictionary<string, object> { { Text(question, "id"), new Dictionary<string, object> { { "answers", new[] { asked.Choices[Int32.Parse(decision.Substring(7))] } } } } } } };
+        }
+        else if (method == "item/tool/requestUserInput") result = new Dictionary<string, object> { { "answers", new Dictionary<string, object>() } };
+        else if (method == "execCommandApproval" || method == "applyPatchApproval") result = new Dictionary<string, object> { { "decision", decision == "deny" ? "denied" : decision == "always" ? "approved_for_session" : "approved" } };
+        else result = new Dictionary<string, object> { { "decision", decision == "deny" ? "decline" : decision == "always" ? "acceptForSession" : "accept" } };
+        RespondResult(At(request, "id"), result);
+    }
+}
+}
