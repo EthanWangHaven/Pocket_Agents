@@ -754,6 +754,27 @@ export function Home({
               )}
             </header>
 
+            {!tasks && (
+              <div class="home-kpi-strip" role="group" aria-label="总览筛选">
+                {filters.map((item) => (
+                  <button
+                    key={item.view}
+                    type="button"
+                    aria-pressed={view === item.view}
+                    class={`kpi-cell${item.count && item.tone ? ` has-${item.tone}` : ''}${view === item.view ? ' is-on' : ''}`}
+                    onClick={() => toggleView(item.view)}
+                  >
+                    <span class="kpi-label">
+                      {item.count > 0 && item.tone && <span class="kpi-dot" aria-hidden="true" />}
+                      {item.label}
+                    </span>
+                    <strong class="kpi-val">{item.count}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
+
+
             {!online ? (
               <div class="home-offline" role="status">
                 {connected ? '电脑已离线' : '正在重新连接电脑'}，连接恢复后将自动更新对话和任务。
@@ -780,26 +801,6 @@ export function Home({
                 </span>
                 <span class="resume-go">打开 <span aria-hidden="true">→</span></span>
               </button>
-            )}
-
-            {!tasks && (
-              <div class="home-kpi-strip" role="group" aria-label="总览筛选">
-                {filters.map((item) => (
-                  <button
-                    key={item.view}
-                    type="button"
-                    aria-pressed={view === item.view}
-                    class={`kpi-cell${item.count && item.tone ? ` has-${item.tone}` : ''}${view === item.view ? ' is-on' : ''}`}
-                    onClick={() => toggleView(item.view)}
-                  >
-                    <span class="kpi-label">
-                      {item.count > 0 && item.tone && <span class="kpi-dot" aria-hidden="true" />}
-                      {item.label}
-                    </span>
-                    <strong class="kpi-val">{item.count}</strong>
-                  </button>
-                ))}
-              </div>
             )}
 
             {!tasks && pickingActive && (

@@ -110,32 +110,19 @@ def main():
             assert sorted(value(titles)) == sorted(["整理周报", "补充单元测试", "结算页金额多一位小数"]), value(titles)
             assert value("document.querySelectorAll('.proj-name').length") == 2
             assert value("document.querySelectorAll('.sidebar .th-row').length") == 3
-            press(".side-filters button", "待处理")
-            until("document.querySelector('.side-empty')?.textContent.includes('没有待处理') && !document.querySelector('.th-row')", "empty attention filter")
-            assert value("RemoteAiConsoleIdle()") == "keep"
-            press(".side-filters button", "待处理")
-            until("document.querySelectorAll('.proj .th-row').length === 3", "toggle off attention filter")
-            assert value("Array.from(document.querySelectorAll('.proj .th-row')).filter(n => n.querySelector('.rec-tag')).map(n => n.querySelector('.th-title').textContent).sort()") == sorted(["补充单元测试", "结算页金额多一位小数"])
-            assert value("Array.from(document.querySelectorAll('.proj')).find(n => n.querySelector('.proj-name')?.textContent === 'web-shop')?.querySelector('.proj-today')?.textContent") == "今日 2"
-            assert not value("Array.from(document.querySelectorAll('.proj')).find(n => n.querySelector('.proj-name')?.textContent === 'notes')?.querySelector('.proj-today')")
-            value("Array.from(document.querySelectorAll('.side-filters .filter-pill')).find(b => b.textContent.startsWith('今日')).click()")
-            until("document.querySelectorAll('.proj .th-row').length === 2", "today sidebar filter")
-            assert sorted(value(titles)) == sorted(["补充单元测试", "结算页金额多一位小数"]), value(titles)
-            # Folding/unfolding a project must work inside filtered views too (e.g. 今日 / 运行中 / 已打开).
-            value("document.querySelector('.proj .proj-toggle').click()")
-            until("document.querySelectorAll('.proj .th-row').length === 0 && document.querySelector('.proj .proj-toggle')?.getAttribute('aria-expanded') === 'false'", "project folds inside filtered view")
-            value("document.querySelector('.proj .proj-toggle').click()")
-            until("document.querySelectorAll('.proj .th-row').length === 2 && document.querySelector('.proj .proj-toggle')?.getAttribute('aria-expanded') === 'true'", "project unfolds inside filtered view")
-            # Separate 运行中 vs 已打开 filters both exist in sidebar
-            filter_labels = value("Array.from(document.querySelectorAll('.side-filters .filter-pill')).map(b => b.textContent.trim())")
-            assert any(l.startswith("运行中") for l in filter_labels) and any(l.startswith("已打开") for l in filter_labels), filter_labels
+            assert value("!document.querySelector('.side-filters')"), "sidebar filter row is gone; overview filters are the only ones"
+            kpi_top = value("Math.round(document.querySelector('.home-kpi-strip').getBoundingClientRect().top)")
+            value("Array.from(document.querySelectorAll('.home-kpi-strip .kpi-cell')).find(b => b.querySelector('.kpi-label')?.textContent.trim() === '今日活跃').click()")
+            until("Math.round(document.querySelector('.home-kpi-strip').getBoundingClientRect().top) === %d && document.querySelectorAll('.home-grid .home-card').length === 2" % kpi_top,
+                  "today overview filter without moving the KPI strip")
+            value("Array.from(document.querySelectorAll('.home-kpi-strip .kpi-cell')).find(b => b.querySelector('.kpi-label')?.textContent.trim() === '总览').click()")
+            until("Math.round(document.querySelector('.home-kpi-strip').getBoundingClientRect().top) === %d && document.querySelectorAll('.home-grid .home-card').length === 2" % kpi_top,
+                  "overview filter restored without moving the KPI strip")
             # T3-style status grouping toggle in sidebar
             press(".view-switch button", "按状态")
             until("document.querySelectorAll('.status-shelf').length >= 1", "status shelves rendered")
             press(".view-switch button", "按项目")
-            until("document.querySelectorAll('.proj .th-row').length === 2", "project grouping restored")
-            value("Array.from(document.querySelectorAll('.side-filters .filter-pill')).find(b => b.textContent.startsWith('全部')).click()")
-            until("document.querySelectorAll('.proj .th-row').length === 3", "all sidebar filter restored")
+            until("document.querySelectorAll('.proj .th-row').length === 3", "project grouping restored")
             # Sidebar workspace nav -> 并行看板 -> add a thread to board -> back to 总览
             press(".side-nav .nav-item", "并行看板")
             until("!!document.querySelector('.board-page')", "parallel board opened from sidebar nav")
@@ -307,10 +294,6 @@ def main():
             browser.picture(out / "chat.png")
             value("RemoteCliPaint(%s)" % json.dumps(original_skin))
             assert value("document.querySelectorAll('.sidebar .th-row').length === 3")
-            value("document.querySelector('.side-filters button:nth-child(2)').click()")
-            until("document.querySelector('.side-filters .on')?.textContent === '待处理1' && document.querySelectorAll('.proj .th-row').length === 1", "confirmation filter")
-            assert value(titles) == ["结算页金额多一位小数"]
-            press(".side-filters button", "全部")
             value("""(() => {
               const input = document.querySelector('.composer input[type=file]');
               const transfer = new DataTransfer();

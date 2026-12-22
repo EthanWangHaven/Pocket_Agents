@@ -304,7 +304,7 @@ def exercise(browser, output):
     resize(320, 740)
     tap(".back-to-list")
     capture("list-320")
-    verify("$('.side-filters').scrollWidth <= $('.side-filters').clientWidth && $('.side-nav').scrollWidth <= innerWidth")
+    verify("$('.side-nav').scrollWidth <= innerWidth")
     resize(390, 400)
     verify("$('.side-scroll').clientHeight >= 90")
     resize(320, 740)
