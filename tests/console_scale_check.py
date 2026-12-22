@@ -124,7 +124,7 @@ def exercise(browser, output):
     verify("mock.login === 1 && $('.login button').disabled && $('.login input').readOnly")
     run("mock.unlock()")
     wait("!!$('.home-error')", "the failed schedule must not hide the other tasks")
-    verify("$$('.hub-name').length===2 && $$('.kpi-val')[3].textContent==='4999'")
+    verify("$$('.hub-name').length===2 && $$('.kpi-val')[4].textContent==='4999'")
     run("mock.fails=false; $('.home-error button').click()")
     wait("!$('.home-error') && $$('.hub-num')[0]?.textContent==='1'", "retry updates only the current view")
     capture("overview")

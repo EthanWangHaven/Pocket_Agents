@@ -589,11 +589,11 @@ export function Home({
   const tasks = view === 'teams' || view === 'schedules' || view === 'chains';
   const empty = online && !tasks && !autoLoading && !errors.length && !model.all.length && !teamCards.length && !schedules.length && !chains.length;
   const filters: { view: HomeView; label: string; count: number; tone: string }[] = [
-    { view: 'attention', label: '待处理', count: attention.length, tone: urgent.length ? 'bad' : 'done' },
-    { view: 'running', label: '运行中', count: running.length, tone: 'busy' },
-    { view: 'open', label: '已打开', count: openThreads.length, tone: 'open' },
-    { view: 'today', label: '今日活跃', count: todayAll.length, tone: 'accent' },
     { view: 'all', label: '总览', count: model.all.length, tone: '' },
+    { view: 'open', label: '已打开', count: openThreads.length, tone: 'open' },
+    { view: 'running', label: '运行中', count: running.length, tone: 'busy' },
+    { view: 'attention', label: '待处理', count: attention.length, tone: urgent.length ? 'bad' : 'done' },
+    { view: 'today', label: '今日活跃', count: todayAll.length, tone: 'accent' },
   ];
   const nextThread = urgent[0] || doneThreads[0] || running[0] || openThreads[0] || todayIdle[0] || earlier[0];
   const hasTeams = canTeam || teamCards.length > 0;
