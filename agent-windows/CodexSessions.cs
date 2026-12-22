@@ -144,6 +144,8 @@ public sealed class ClaudeSessions {
     public static string Entry(string session) { return Noted(session, "entrypoint"); }
     /// The version of the Claude Code that runs a session, as it notes it ("2.1.283"); "" when it has no note.
     public static string Version(string session) { return Noted(session, "version"); }
+    /// The folder a conversation runs in, as Claude Code notes it; "" when it has no note.
+    public static string Folder(string session) { return Noted(session, "cwd"); }
     /// The process that has a session, as Claude Code notes it; 0 when it has no note. It is the one that starts
     /// the commands of the session's steps.
     public static int ProcessOf(string session) { int pid; return Int32.TryParse(Noted(session, "pid"), out pid) ? pid : 0; }
@@ -293,6 +295,44 @@ public sealed class CodexSessions {
             "无法安全结束这个电脑会话，请先在电脑结束，或在手机新开副本",
             "电脑会话没有结束，已取消接手",
             "写入锁尚未释放，已取消接手，请稍后重试");
+    }
+}
+
+/// Codex keeps one conversation in more than one record file: each time it takes a conversation up again it writes
+/// a new "rollout-<time>-<session>_<run>.jsonl" beside the one before, and from then on only the new one grows.
+public static class CodexRollouts {
+    static readonly Regex Named = new Regex(@"\Arollout-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+)?-([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", RegexOptions.Compiled);
+
+    /// The conversation a record file belongs to: its session, which a taken-up one names before its own run.
+    public static string SessionOf(string name) {
+        string stem = Path.GetFileNameWithoutExtension(name ?? "");
+        var named = Named.Match(stem);
+        if (named.Success) return named.Groups[1].Value;
+        return stem.Length > 36 ? stem.Substring(stem.Length - 36) : "";
+    }
+
+    /// Every record file of one conversation, oldest first; nothing where there are none.
+    public static List<string> Segments(string session) {
+        var found = new List<string>();
+        if (!SessionLocks.IsUuid(session)) return found;
+        string folder = Path.Combine(CodexSessions.Home, "sessions");
+        if (!Directory.Exists(folder)) return found;
+        try { found.AddRange(Directory.GetFiles(folder, "rollout-*" + session + "*.jsonl", SearchOption.AllDirectories)); }
+        catch (IOException) { return found; }
+        catch (UnauthorizedAccessException) { return found; }
+        found.Sort(delegate(string a, string b) { return StringComparer.OrdinalIgnoreCase.Compare(Path.GetFileName(a), Path.GetFileName(b)); });
+        return found;
+    }
+
+    /// The file a conversation is being written to now: the newest of its record, where there is one.
+    public static string Newest(string session) {
+        string newest = null; DateTime when = DateTime.MinValue;
+        foreach (string path in Segments(session)) {
+            DateTime stamp;
+            try { stamp = File.GetLastWriteTimeUtc(path); } catch (IOException) { continue; } catch (UnauthorizedAccessException) { continue; }
+            if (newest == null || stamp > when) { newest = path; when = stamp; }
+        }
+        return newest;
     }
 }
 }

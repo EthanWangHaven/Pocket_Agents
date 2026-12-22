@@ -105,6 +105,20 @@ public static class SaidCheck {
                 "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"部署好了\"}]}}");
             Require(Shown(TerminalAgent.Said(codex, "codex")) == "user:部署一下 | tool:shell | assistant:部署好了", "codex: " + Shown(TerminalAgent.Said(codex, "codex")));
 
+            // Codex writes a conversation into a new file each time it takes it up again: the newest part holds its
+            // last turns, and what both parts hold is shown once.
+            string first = Write(folder, "rollout-a-0123.jsonl",
+                "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"第一句\"}]}}",
+                "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"第一答\"}]}}");
+            string second = Write(folder, "rollout-b-0123_4567.jsonl",
+                "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"第一答\"}]}}",
+                "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"第二句\"}]}}",
+                "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"第二答\"}]}}");
+            string parts = Shown(TerminalAgent.Said(new[] { first, second }, "codex"));
+            Require(parts == "user:第一句 | assistant:第一答 | user:第二句 | assistant:第二答", "the parts of one conversation, each line once: " + parts);
+            Require(CodexRollouts.SessionOf("rollout-2026-12-22T16-07-49-01a29925-6ba1-70b2-9882-448386f6395c_01a29cca-da5f-7181-8e71-1239e9d1d820.jsonl") == "01a29925-6ba1-70b2-9882-448386f6395c", "the conversation a taken-up record belongs to");
+            Require(CodexRollouts.SessionOf("rollout-2026-12-21T23-08-16-01a29925-6ba1-70b2-9882-448386f6395c.jsonl") == "01a29925-6ba1-70b2-9882-448386f6395c", "the conversation of a first record");
+
             // A conversation that works without a word of answer between its steps: what it says of its work is
             // kept by Claude Code as "thinking" (a short summary, or nothing), by Codex as the summary of its
             // reasoning. That is shown, as said; a step is shown by what it is for where the tool says so.

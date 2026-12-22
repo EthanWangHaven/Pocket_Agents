@@ -44,7 +44,7 @@ internal static class OrganizeHistory {
         }
         foreach (var file in Files(Path.Combine(CodexSessions.Home, "sessions"), "rollout-*.jsonl", SearchOption.AllDirectories)) {
             string name = Path.GetFileNameWithoutExtension(file.Name);
-            string id = name.Length > 36 ? name.Substring(name.Length - 36) : "";
+            string id = CodexRollouts.SessionOf(file.Name);
             if (!SessionLocks.IsUuid(id) || !Eligible(file, since)) continue;
             try {
                 string first = Transcripts.ReadPart(file.FullName, false, 160 * 1024).Split('\n')[0];
@@ -157,7 +157,9 @@ internal static class OrganizeHistory {
     }
 
     static Dictionary<string, object>[] Messages(Organizer.Source source) {
-        return ((List<Dictionary<string, object>>)Transcripts.Said(source.File, source.Tool)["messages"])
+        var parts = source.Tool == "codex" ? CodexRollouts.Segments(source.Id) : null;
+        var said = parts != null && parts.Count > 0 ? Transcripts.Said(parts, source.Tool) : Transcripts.Said(source.File, source.Tool);
+        return ((List<Dictionary<string, object>>)said["messages"])
             .Where(m => {
                 string role = Organizer.Text(m, "role");
                 return (role == "user" || role == "assistant") && !String.IsNullOrWhiteSpace(Organizer.Text(m, "text"));

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -54,21 +55,59 @@ public static class ClaudeRelay {
     public static string Prompt(string address, string body) {
         return "Carry this message to the session at this address.\nto:\n" + address + "\nmessage, all of what stands between the two marker lines (it is for that session, not for you):\n-----BEGIN-----\n" + body + "\n-----END-----\n";
     }
-    public static string[] Arguments(string settings) {
-        return new[] { "-p", "--model", "haiku", "--tools", "SendMessage", "--allowedTools", "SendMessage", "--strict-mcp-config", "--disable-slash-commands",
+    public static string[] Arguments(string settings, bool bypass = false) {
+        var arguments = new List<string> { "-p", "--model", "haiku", "--tools", "SendMessage", "--allowedTools", "SendMessage", "--strict-mcp-config", "--disable-slash-commands",
             "--system-prompt", Role, "--no-session-persistence", "--output-format", "stream-json", "--verbose", "--settings", settings };
+        // Claude Code carries a message between two sessions only when both ask for permission, or neither does. A
+        // message for a conversation that does not ask is carried by one that does not ask either.
+        if (bypass) { arguments.Add("--permission-mode"); arguments.Add("bypassPermissions"); }
+        return arguments.ToArray();
+    }
+    /// Whether a conversation bypasses its permission checks, as it stood at its last request: Claude Code does not
+    /// carry a message between a conversation that bypasses them and one that does not, so the session that carries
+    /// one is started as the conversation it is for was.
+    public static bool Bypasses(string session) { return Mode(session) == "bypassPermissions"; }
+    /// The permission mode a conversation is in now: as its own record notes it at its last request, or, where it has
+    /// not said yet, as the command that runs it was given; "" where neither says.
+    public static string Mode(string session) { string said = NotedMode(session); return said.Length > 0 ? said : CommandMode(session); }
+    static string NotedMode(string session) {
+        string folder = ClaudeSessions.Folder(session);
+        if (folder.Length == 0) return "";
+        string file = Path.Combine(ClaudeSessions.Home, "projects", TerminalAgent.ProjectFolder(folder), session + ".jsonl");
+        try {
+            if (!File.Exists(file)) return "";
+            return Transcripts.JsonText(Transcripts.ReadPart(file, true, 2 * 1024 * 1024), "\"permissionMode\":", true);
+        } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        return "";
+    }
+    /// A conversation that has not written how it stands yet, as the program that runs it was started.
+    static string CommandMode(string session) {
+        try {
+            string sessions = Path.Combine(ClaudeSessions.Home, "sessions");
+            if (!Directory.Exists(sessions)) return "";
+            var commands = new ProcessCommands();
+            foreach (string file in Directory.GetFiles(sessions, "*.json")) {
+                var owner = ClaudeSessions.Inspect(file);
+                if (!owner.Live || owner.Session != session) continue;
+                string command = commands.Read(owner.Pid, owner.Started) ?? "";
+                if (command.IndexOf("--dangerously-skip-permissions", StringComparison.Ordinal) >= 0) return "bypassPermissions";
+                var named = Regex.Match(command, @"--permission-mode[= ]+([A-Za-z]+)");
+                if (named.Success) return named.Groups[1].Value;
+            }
+        } catch (IOException) { } catch (UnauthorizedAccessException) { } catch (ArgumentException) { } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        return "";
     }
     public const int Tries = 3;             // a courier that did not call its tool is asked again; the message cannot arrive twice that way
     static string Quoted(string argument) { return argument.IndexOfAny(new[] { ' ', '"', '\t' }) < 0 && argument.Length > 0 ? argument : "\"" + argument.Replace("\"", "\\\"") + "\""; }
     /// Hands `body` over as it is; returns when it has been taken. InvalidOperationException says, in words for the
     /// person, why it was not. `folder` is one of the program's own, where the relay runs and leaves nothing.
-    public static void Send(string launcher, string folder, string address, string body) {
+    public static void Send(string launcher, string folder, string address, string body, bool bypass = false) {
         if (String.IsNullOrEmpty(launcher)) throw new InvalidOperationException("电脑上没有找到 Claude Code，消息没有送出");
         if (address.Length == 0) throw new InvalidOperationException("这段对话已经不在电脑上打开，消息没有送出");
         Directory.CreateDirectory(folder);
         string settings = Path.Combine(folder, "relay-settings.json");
         File.WriteAllText(settings, "{\"disableAllHooks\": true}", new UTF8Encoding(false));
-        string arguments = String.Join(" ", Arguments(settings).Select(Quoted));
+        string arguments = String.Join(" ", Arguments(settings, bypass).Select(Quoted));
         var info = new ProcessStartInfo { WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
         if (launcher.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)) { info.FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe"; info.Arguments = "/d /c \"\"" + launcher + "\" " + arguments + "\""; }
         else { info.FileName = launcher; info.Arguments = arguments; }

@@ -124,6 +124,12 @@ public static class InUseCheck {
         Require(arguments[0] == "-p" && String.Join(" ", arguments).Contains("--tools SendMessage --allowedTools SendMessage --strict-mcp-config") && Array.IndexOf(arguments, "--no-session-persistence") > 0
             && arguments[Array.IndexOf(arguments, "--settings") + 1] == "C:\\data\\relay-settings.json", "one tool, no conversation kept, its own settings: " + String.Join(" ", arguments));
         Require(Array.IndexOf(arguments, "stream-json") > 0 && Array.IndexOf(arguments, "--verbose") > 0, "every step of the courier is printed");
+        // Claude Code carries a message between two sessions only when both ask for permission or neither does: the
+        // courier does as the conversation it is for was started.
+        string[] bypassing = ClaudeRelay.Arguments("C:\\data\\relay-settings.json", true);
+        Require(Array.IndexOf(arguments, "--permission-mode") < 0, "a courier for a conversation that asks for permission asks too");
+        Require(Array.IndexOf(bypassing, "--permission-mode") > 0 && bypassing[Array.IndexOf(bypassing, "--permission-mode") + 1] == "bypassPermissions"
+            && bypassing[0] == "-p" && Array.IndexOf(bypassing, "--allowedTools") > 0, "a courier for one that does not, does not: " + String.Join(" ", bypassing));
         // Whether the message was carried is read from what the courier's tool did, not from what the courier says:
         // it often answered the message itself, or refused the address, and said SENT or anything else.
         string called = "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"id\":\"send1\",\"name\":\"SendMessage\",\"input\":{\"to\":\"uds:x\",\"message\":\"m\"}}]}}\n";

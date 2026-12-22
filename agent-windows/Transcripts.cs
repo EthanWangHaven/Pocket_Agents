@@ -313,48 +313,71 @@ public static class Transcripts {
 
     // The last things said in a saved conversation, oldest first, for the phone to look at before anything is done to
     // the program that has it open: what the person asked, what the tool answered, and the name of each thing it did.
-    public static Dictionary<string, object> Said(string path, string tool) {
+    public static Dictionary<string, object> Said(string path, string tool) { return Said(new string[] { path }, tool); }
+
+    /// The same for a conversation whose record is kept in more than one file, oldest first: Codex writes a new file
+    /// each time it takes a conversation up again, and what the files hold twice is told once.
+    public static Dictionary<string, object> Said(IList<string> paths, string tool) {
         const int limit = 4 * 1024 * 1024, most = 40, runs = 30;
         var reader = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
         var c = new Collector();
-        string read = ReadPart(path, true, limit);
-        if (tool == "gemini" && read.TrimStart().StartsWith("{", StringComparison.Ordinal) && read.IndexOf("\"messages\"", StringComparison.Ordinal) >= 0) {
-            try {
-                var doc = reader.Deserialize<Dictionary<string, object>>(read);
-                var msgs = At(doc, "messages") as IEnumerable;
-                if (msgs != null && !(At(doc, "messages") is string)) {
-                    foreach (object item in msgs) ParseGeminiMessage(c, item as Dictionary<string, object>);
-                    read = "";
-                }
-            } catch (Exception) { }
-        }
-        // Codex notes each step for its own window as it ends (the command that ran, the files changed). Where it
-        // does, the steps are told by those, and the calls that only wrap them ("exec", "shell") are passed over.
-        bool itemized = tool == "codex" && read.IndexOf("\"item_completed\"", StringComparison.Ordinal) >= 0;
-        foreach (string line in read.Split('\n')) {
-            if (!line.StartsWith("{", StringComparison.Ordinal)) continue;
-            // What a tool gave back fills most of a long conversation: of such a row only the beginning is taken, unread.
-            if (tool != "agy" && line.Length > 4096 && line.IndexOf(tool == "claude" ? "\"type\":\"tool_result\"" : "\"type\":\"function_call_output\"", 0, 1200, StringComparison.Ordinal) >= 0) {
-                if (tool == "claude") {
-                    var whose = Regex.Match(line.Substring(0, 1200), "\"tool_use_id\":\"([^\"]+)\"");
-                    Dictionary<string, object> asked;
-                    if (whose.Success && c.Steps.TryGetValue(whose.Groups[1].Value, out asked)) Collector.Came(asked, Begins(line, line.IndexOf("\"type\":\"tool_result\"", StringComparison.Ordinal)));
-                }
-                continue;
+        var earlier = new HashSet<string>(StringComparer.Ordinal);
+        Exception failed = null;
+        DateTime written = DateTime.MinValue;
+        bool tooLong = false, any = false;
+        foreach (string path in paths) {
+            string read;
+            try { read = ReadPart(path, true, limit); }
+            catch (IOException e) { failed = e; continue; }
+            catch (UnauthorizedAccessException e) { failed = e; continue; }
+            any = true;
+            if (tool == "gemini" && read.TrimStart().StartsWith("{", StringComparison.Ordinal) && read.IndexOf("\"messages\"", StringComparison.Ordinal) >= 0) {
+                try {
+                    var doc = reader.Deserialize<Dictionary<string, object>>(read);
+                    var msgs = At(doc, "messages") as IEnumerable;
+                    if (msgs != null && !(At(doc, "messages") is string)) {
+                        foreach (object item in msgs) ParseGeminiMessage(c, item as Dictionary<string, object>);
+                        read = "";
+                    }
+                } catch (Exception) { }
             }
-            if (tool == "agy" && line.IndexOf("\"type\":\"GENERIC\"", 0, Math.Min(line.Length, 200), StringComparison.Ordinal) >= 0) continue;
-            Dictionary<string, object> row;
-            try { row = reader.Deserialize<Dictionary<string, object>>(line); } catch (Exception) { continue; }
-            string type = At(row, "type") as string;
-            if (tool == "agy") ParseAgy(c, row, type);
-            else if (tool == "claude" || tool == "qoder") ParseClaude(c, row, type);
-            else if (tool == "cursor") ParseClaude(c, row, type ?? Get(row, "role"));
-            else if (tool == "pi") ParsePi(c, row, type);
-            else if (tool == "copilot") ParseCopilot(c, row, type);
-            else if (tool == "gemini") ParseGeminiMessage(c, row);
-            else ParseCodex(c, row, type, itemized);
+            // Codex notes each step for its own window as it ends (the command that ran, the files changed). Where it
+            // does, the steps are told by those, and the calls that only wrap them ("exec", "shell") are passed over.
+            bool itemized = tool == "codex" && read.IndexOf("\"item_completed\"", StringComparison.Ordinal) >= 0;
+            var here = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string line in read.Split('\n')) {
+                if (earlier.Contains(line)) continue;
+                here.Add(line);
+                if (!line.StartsWith("{", StringComparison.Ordinal)) continue;
+                // What a tool gave back fills most of a long conversation: of such a row only the beginning is taken, unread.
+                if (tool != "agy" && line.Length > 4096 && line.IndexOf(tool == "claude" ? "\"type\":\"tool_result\"" : "\"type\":\"function_call_output\"", 0, 1200, StringComparison.Ordinal) >= 0) {
+                    if (tool == "claude") {
+                        var whose = Regex.Match(line.Substring(0, 1200), "\"tool_use_id\":\"([^\"]+)\"");
+                        Dictionary<string, object> asked;
+                        if (whose.Success && c.Steps.TryGetValue(whose.Groups[1].Value, out asked)) Collector.Came(asked, Begins(line, line.IndexOf("\"type\":\"tool_result\"", StringComparison.Ordinal)));
+                    }
+                    continue;
+                }
+                if (tool == "agy" && line.IndexOf("\"type\":\"GENERIC\"", 0, Math.Min(line.Length, 200), StringComparison.Ordinal) >= 0) continue;
+                Dictionary<string, object> row;
+                try { row = reader.Deserialize<Dictionary<string, object>>(line); } catch (Exception) { continue; }
+                string type = At(row, "type") as string;
+                if (tool == "agy") ParseAgy(c, row, type);
+                else if (tool == "claude" || tool == "qoder") ParseClaude(c, row, type);
+                else if (tool == "cursor") ParseClaude(c, row, type ?? Get(row, "role"));
+                else if (tool == "pi") ParsePi(c, row, type);
+                else if (tool == "copilot") ParseCopilot(c, row, type);
+                else if (tool == "gemini") ParseGeminiMessage(c, row);
+                else ParseCodex(c, row, type, itemized);
+            }
+            earlier.UnionWith(here);
+            try {
+                var part = new FileInfo(path);
+                if (part.Length > limit) tooLong = true;
+                if (part.LastWriteTimeUtc > written) written = part.LastWriteTimeUtc;
+            } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
-        var file = new FileInfo(path);
+        if (!any && failed != null) throw failed;
         var kept = Talk(c.Messages, most, runs);
         // Keep complete normal replies while bounding the relay payload, including JSON escaping.
         // Drop older turns before shortening a reply; exceptionally large single blocks are explicitly marked.
@@ -367,7 +390,7 @@ public static class Transcripts {
         if (removed > 0) kept.RemoveRange(0, removed);
         int withResult = 0;
         for (int i = kept.Count - 1; i >= 0; i--) if (kept[i].ContainsKey("result") && ++withResult > Results) kept[i].Remove("result");
-        return new Dictionary<string, object> { { "messages", kept }, { "more", kept.Count < c.Messages.Count || file.Length > limit }, { "updated", Milliseconds(file.LastWriteTimeUtc) }, { "asked", c.Began } };
+        return new Dictionary<string, object> { { "messages", kept }, { "more", kept.Count < c.Messages.Count || tooLong }, { "updated", Milliseconds(written) }, { "asked", c.Began } };
     }
 
     /// The first lines of what came back from a step, as a terminal shows them: six lines at most, none longer than

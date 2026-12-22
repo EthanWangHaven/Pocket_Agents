@@ -88,12 +88,12 @@ sealed class ClaudeTool : Tool {
         // (the hooks are there once Claude Code has told something through them, or stand in its settings:
         // a conversation opened before they did takes the words the other way, after the wait)
         bool hooks = reach.Heard(Name) || ReachHooks.Installed(Name);
-        if (hooks) ClaudeRelay.Send(launcher, folder, ClaudeRelay.Address(session), ClaudeRelay.Wake);
+        if (hooks) ClaudeRelay.Send(launcher, folder, ClaudeRelay.Address(session), ClaudeRelay.Wake, ClaudeRelay.Bypasses(session));
         int patience = wakeSeconds;
         foreach (var item in waiting) {
             if (hooks && reach.Taken(item.Id, patience)) continue;
             patience = 0;       // its hooks did not come: the rest is not waited for either
-            reach.Outbox.Deliver(item.Id, text => ClaudeRelay.Send(launcher, folder, ClaudeRelay.Address(session), ClaudeRelay.Framed(text)));
+            reach.Outbox.Deliver(item.Id, text => ClaudeRelay.Send(launcher, folder, ClaudeRelay.Address(session), ClaudeRelay.Framed(text), ClaudeRelay.Bypasses(session)));
         }
     }
 
@@ -156,10 +156,7 @@ sealed class CodexTool : Tool {
             + (!String.IsNullOrEmpty(model) ? " -m " + model : "")
             + (!String.IsNullOrEmpty(effort) ? " -c model_reasoning_effort=" + effort : "");
     }
-    public override string Transcript(string session, string root) {
-        string folder = Path.Combine(CodexSessions.Home, "sessions");
-        return Directory.Exists(folder) ? Directory.GetFiles(folder, "rollout-*" + session + ".jsonl", SearchOption.AllDirectories).FirstOrDefault() : null;
-    }
+    public override string Transcript(string session, string root) { return CodexRollouts.Newest(session); }
     public override bool Open(string session) { return CodexSessions.Inspect(session).Live; }
     public override bool HeldUnder(string session, int root, Dictionary<int, int> parents) {
         var owner = CodexSessions.Inspect(session, parents);

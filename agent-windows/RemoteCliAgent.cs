@@ -496,7 +496,7 @@ public sealed class TerminalAgent {
                 } else {
                     string file = ConversationFile(t, s, root);
                     if (file == null) { visitsByKey[kv.Key] = empty; moreByKey[kv.Key] = false; continue; }
-                    said = Said(file, t);
+                    said = SaidAll(t, s, file);
                 }
                 var raw = (List<Dictionary<string, object>>)said["messages"];
                 bool rawMore = (bool)said["more"];
@@ -558,14 +558,21 @@ public sealed class TerminalAgent {
     }
     /// The file a tool keeps a conversation in; null where there is none.
     string ConversationFile(string tool, string session, string root) {
-        string file;
         Tool kind = Tool.Of(tool);
         if (kind == null) return null;
-        // the reading of the lists may have found it already (Codex keeps its conversations by day)
-        if (kind == Tool.Codex && codexFiles.TryGetValue(session, out file) && File.Exists(file)) return file;
-        file = kind.Transcript(session, root);
+        // Codex writes a conversation into a new file each time it takes it up again: its newest is looked up each
+        // time, rather than taken from the list's last reading.
+        string file = kind.Transcript(session, root);
         if (file != null && kind == Tool.Codex) codexFiles[session] = file;
         return file != null && File.Exists(file) ? file : null;
+    }
+    /// Everything a conversation's record holds: Codex keeps one conversation in several files, its newest last.
+    Dictionary<string, object> SaidAll(string tool, string session, string file) {
+        if (tool == "codex") {
+            var parts = CodexRollouts.Segments(session);
+            if (parts.Count > 0) return Said(parts, tool);
+        }
+        return Said(file, tool);
     }
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
     string instance = Guid.NewGuid().ToString("N");       // the same again after a restart for an update
@@ -1042,7 +1049,7 @@ public sealed class TerminalAgent {
         try {
             string file = ConversationFile(tool, session, folder);
             if (file == null) return "";
-            var read = Said(file, tool);
+            var read = SaidAll(tool, session, file);
             var said = ((IEnumerable)read["messages"]).Cast<Dictionary<string, object>>().ToList();
             if (said.Count == 0) return "";
             Func<string, int, string> cut = (text, most) => ProcessText.TruncateSafe((text ?? "").Trim(), most, "…");
@@ -1663,12 +1670,15 @@ public sealed class TerminalAgent {
             var root = new DirectoryInfo(Path.Combine(CodexSessions.Home, "sessions"));
             codexDirectories.Watch(root.FullName);
             var counts = new Dictionary<string, int>();
+            var heard = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             codexSessions.Refresh();
             bool queues = CodexQueue.Supported(FindTool("codex"));
             int listed = 0;
             if (root.Exists) foreach (FileInfo file in codexDirectories.Recent(root, 1500)) {
-                string name = Path.GetFileNameWithoutExtension(file.Name), id = name.Length > 36 ? name.Substring(name.Length - 36) : "", folder, codexKind;
+                string name = Path.GetFileNameWithoutExtension(file.Name), id = CodexRollouts.SessionOf(file.Name), folder, codexKind;
                 if (!Regex.IsMatch(id, Uuid)) continue;
+                // A conversation taken up again is written to a new file: the older ones only repeat it.
+                if (!heard.Add(id)) continue;
                 FolderSource metadata;
                 if (!codexFolders.TryGetValue(file.FullName, out metadata)) {
                     string head;
@@ -2083,6 +2093,7 @@ public sealed class TerminalAgent {
         catch (IOException) { throw new ArgumentException("读取失败，文件可能正被占用"); }
     }
     public static Dictionary<string, object> Said(string path, string tool) { return Transcripts.Said(path, tool); }
+    public static Dictionary<string, object> Said(IList<string> paths, string tool) { return Transcripts.Said(paths, tool); }
     /// Of how many steps, counted from the last, what came back is given.
     public const int Results = Transcripts.Results;
     public static string First(string back) { return Transcripts.First(back); }
@@ -2156,6 +2167,12 @@ public sealed class TerminalAgent {
                 }
                 if (stampParts.Count == 0) stampParts.Add(info.Length + "." + info.LastWriteTimeUtc.Ticks);
                 stamp = String.Join(",", stampParts) + ".h" + turns.Count;
+            } else if (tool == "codex") {
+                var marks = new List<string>();
+                foreach (string part in CodexRollouts.Segments(session)) {
+                    try { var one = new FileInfo(part); marks.Add(one.Length + "." + one.LastWriteTimeUtc.Ticks); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
+                stamp = marks.Count > 0 ? String.Join(",", marks) : info.Length + "." + info.LastWriteTimeUtc.Ticks;
             } else {
                 stamp = info.Length + "." + info.LastWriteTimeUtc.Ticks;
             }
@@ -2167,7 +2184,7 @@ public sealed class TerminalAgent {
                 bool more;
                 var messages = LineMessages(root, tool, session, "", out more);
                 result = new Dictionary<string, object> { { "messages", messages }, { "more", more } };
-            } else result = Said(file, tool);
+            } else result = SaidAll(tool, session, file);
             result["stamp"] = stamp; result["title"] = title; result["status"] = ObservedStatus(saved, known);
             var native = NativeState(saved);
             if (native != null) result["status"] = native.Busy ? "busy" : native.Ready ? "waiting" : "confirm";
