@@ -340,6 +340,7 @@ def main():
             # Claude Code takes a follow-up into the running turn: direct send, not a pending batch.
             compose("随后检查第二项")
             until("document.querySelector('.pending-panel')?.textContent.includes('随后检查第二项') && document.querySelector('.pending-panel')?.textContent.includes('已提交') && document.querySelector('.hint-keys')?.textContent.includes('直接')", "follow-up accepted into running turn")
+            until("document.querySelector('.composer textarea')?.value === ''", "composer clears after the follow-up is accepted")
             browser.picture(out / "steering.png")
             value("Array.from(document.querySelectorAll('.proj .th-row')).find(n=>n.textContent.includes('补充单元测试')).click()")
             until("document.querySelector('.head-title')?.textContent === '补充单元测试'", "another conversation has its own status")

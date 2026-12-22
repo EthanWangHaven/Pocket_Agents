@@ -97,6 +97,7 @@ export function Composer(p: Props) {
   const [menuIdx, setMenuIdx] = useState(0);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -277,17 +278,27 @@ export function Composer(p: Props) {
   };
 
   const send = async () => {
-    const words = text.trim();
-    if ((!words && pictures.length === 0) || sending || uploading || p.disabled) return;
+    const submitted = text;
+    const words = submitted.trim();
+    if ((!words && pictures.length === 0) || sendingRef.current || uploading || p.disabled) return;
+    sendingRef.current = true;
     setSending(true);
     setNote('');
     try {
       await p.onSend(words, pictures);
-      if (box.current?.value === text) keep('');
+      // A queued follow-up resolves immediately; clear the draft even if React moved the
+      // controlled textarea value while the async send was running. Keep a different draft
+      // the person typed meanwhile.
+      const live = box.current?.value;
+      if (live === undefined || live === submitted || live === words) {
+        keep('');
+        setCaret(0);
+      }
       setPictures((current) => current.filter((path) => !pictures.includes(path)));
     } catch (err: any) {
       setNote(err?.message || '没有发出');
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -303,7 +314,8 @@ export function Composer(p: Props) {
 
   const stopAndSend = async () => {
     const words = text.trim();
-    if ((!words && pictures.length === 0) || sending || uploading || p.disabled || !p.onStopAndSend) return;
+    if ((!words && pictures.length === 0) || sendingRef.current || uploading || p.disabled || !p.onStopAndSend) return;
+    sendingRef.current = true;
     setSending(true);
     setNote('');
     try {
@@ -313,6 +325,7 @@ export function Composer(p: Props) {
     } catch (err: any) {
       setNote(err?.message || '停止并发送失败');
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };

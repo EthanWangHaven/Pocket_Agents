@@ -1946,7 +1946,47 @@ public sealed class TerminalAgent {
         foreach (string bin in binaries)
             foreach (string folder in searchDirs)
                 foreach (string ext in new[] { ".exe", ".cmd" }) { try { string path = Path.Combine(folder.Trim(), bin + ext); if (File.Exists(path)) return path; } catch { } }
+        // Codex Desktop's bundled codex.exe is not on the user's PATH when Pocket Agents is launched from the tray.
+        // Find the installed WindowsApps package so codex queue and Codex chats work in that launch mode too.
+        if (name == "codex") {
+            string bundled = FindBundledCodex();
+            if (bundled != null) return bundled;
+        }
         return null;
+    }
+    static string FindBundledCodex() {
+        try {
+            // AppX package registrations are readable without enumerating the ACL-protected WindowsApps root.
+            using (var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"))
+            {
+                if (root != null) {
+                    foreach (string name in root.GetSubKeyNames()) {
+                        if (!name.StartsWith("OpenAI.Codex_", StringComparison.OrdinalIgnoreCase)) continue;
+                        using (var key = root.OpenSubKey(name)) {
+                            string packageRoot = key == null ? "" : Convert.ToString(key.GetValue("PackageRootFolder"));
+                            if (packageRoot.Length > 0) {
+                                string exe = Path.Combine(packageRoot, "app", "resources", "codex.exe");
+                                if (File.Exists(exe)) return exe;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (IOException) { } catch (UnauthorizedAccessException) { } catch (ArgumentException) { } catch (System.Security.SecurityException) { }
+        try {
+            string packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps");
+            if (!Directory.Exists(packages)) return null;
+            string best = null; DateTime newest = DateTime.MinValue;
+            foreach (string dir in Directory.GetDirectories(packages, "OpenAI.Codex_*_x64__*")) {
+                string exe = Path.Combine(dir, "app", "resources", "codex.exe");
+                if (!File.Exists(exe)) continue;
+                DateTime at;
+                try { at = File.GetLastWriteTimeUtc(exe); } catch (IOException) { continue; } catch (UnauthorizedAccessException) { continue; }
+                if (best == null || at > newest) { best = exe; newest = at; }
+            }
+            return best;
+        } catch (IOException) { return null; } catch (UnauthorizedAccessException) { return null; } catch (ArgumentException) { return null; }
     }
     static Dictionary<string, string> Dirs(Dictionary<string, object> prefs) {
         var dirs = new Dictionary<string, string>();
