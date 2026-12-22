@@ -237,7 +237,18 @@ Pocket Agents 由电脑端程序（Windows 或 Linux）和手机 App（Android �
 | [组成、构建和测试](docs/DEVELOPMENT.md) | 项目结构、源码构建及测试入口 |
 | [接口协议](docs/PROTOCOL.md) | Android、电脑端与中转之间的接口及应用适配约定 |
 
-`agent-windows/` 是 Windows 电脑端，`android/` 是手机 App，`relay/` 负责连接和转发。`web/` 是 App 使用的内嵌页面和终端组件，同时打包到 App 和电脑端；App 内优先使用自带页面。Linux 与 Rust 电脑端位于各自目录。
+### 仓库结构：电脑端 / 手机端
+
+电脑端和手机端的源码在同一个仓库里，按目录分开存放，不混在一起；每个目录的说明与构建命令见 [仓库结构](docs/STRUCTURE.md)。
+
+| 端 | 目录 | 是什么 |
+| --- | --- | --- |
+| 电脑端（PC） | `agent-windows/`、`relay/`、`web-app/`、`tools/` | Windows 电脑端程序、本地中继、总控台前端和打包工具 |
+| 电脑端（Linux） | `agent-linux/`、`agent-rust/`、`remoted/`、`packages/` | Linux 电脑端代理与 Rust 基础件 |
+| 手机端（Mobile） | `android/`、`ios/` | Android / iOS 手机 App 源码 |
+| 两端共用 | `web/`、`docs/`、`tests/` | 手机 App 与电脑总控台共用的内嵌页面、文档与测试 |
+
+发布物也按端区分：电脑端是 `RemoteCli-Setup-<版本>.exe`，手机端是 `RemoteCli-Android.apk`，两者一起放在每个 [Release](https://github.com/EthanWangHaven/Pocket_Agents/releases) 里。
 
 ## 许可
 
