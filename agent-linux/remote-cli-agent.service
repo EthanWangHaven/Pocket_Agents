@@ -23,7 +23,7 @@
 # The QR is drawn by the agent itself; no other program is needed.
 
 [Unit]
-Description=remote-cli agent (terminals of this machine for the phone)
+Description=Pocket Agents agent (terminals of this machine for the phone)
 After=network-online.target
 Wants=network-online.target
 

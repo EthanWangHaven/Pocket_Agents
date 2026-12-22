@@ -182,7 +182,7 @@ sealed class AgyTool : Tool {
     public override string Unnamed { get { return "请先在 Antigravity 终端内开始对话，或通过“在电脑上打开”直接使用"; } }
     public override Chat CreateChat(string folder, Action<string> emit) { return new AgyChat(folder, emit); }
 
-    // Its own choice of mode stays: Remote AI's read/edit modes are not given to it.
+    // Its own choice of mode stays: Pocket Agents' read/edit modes are not given to it.
     public override string Arguments(string session, bool history, string mode, bool fork, bool noDaemon, bool fresh, string model = "", string effort = "") {
         if (history || fork || fresh) throw new ArgumentException("请在 Antigravity CLI 内选择历史对话");
         return (session.Length > 0 ? " --conversation " + session : "")

@@ -125,7 +125,7 @@ main > .attach-tray { margin: 4px 12px 0; padding-left: 4px; }
 .steps > [hidden]:first-child + .task { border-top: 0; }
 .task[data-state="waiting"] .state { color: var(--busy-dot, var(--busy)); font-weight: 600; }
 .task[data-state="failed"] .state { color: var(--bad); }
-/* what Remote AI brought back from those tasks: folded, since it is not the user's words */
+/* what Pocket Agents brought back from those tasks: folded, since it is not the user's words */
 .relayed { display: grid; gap: 4px; }
 .relayed > button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 2px; color: var(--muted); font-size: .84rem; text-align: left; }
 .relayed .mark { flex: none; width: 18px; height: 18px; display: grid; place-items: center; }

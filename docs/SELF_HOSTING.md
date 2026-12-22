@@ -27,7 +27,7 @@
 在服务器上用 root 运行：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/KangWang42/remote-ai/main/relay/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/EthanWangHaven/Pocket_Agents/main/relay/install.sh | sudo bash
 ```
 
 脚本把中转装成一个系统服务，开机自启，只监听本机的 `127.0.0.1:8722`，外面还访问不到。完成时会显示访问密码，记下它，第三步要用。
@@ -36,12 +36,12 @@ curl -fsSL https://raw.githubusercontent.com/KangWang42/remote-ai/main/relay/ins
 
 ```bash
 # 在能访问 GitHub 的电脑上
-curl -L -o remote-cli.tar.gz https://github.com/KangWang42/remote-ai/archive/refs/heads/main.tar.gz
-scp remote-cli.tar.gz root@服务器地址:/root/
+curl -L -o pocket-agents.tar.gz https://github.com/EthanWangHaven/Pocket_Agents/archive/refs/heads/main.tar.gz
+scp pocket-agents.tar.gz root@服务器地址:/root/
 
 # 在服务器上
-tar -xzf remote-cli.tar.gz --strip-components=2 --wildcards '*/relay/install.sh'
-sudo bash install.sh --source /root/remote-cli.tar.gz
+tar -xzf pocket-agents.tar.gz --strip-components=2 --wildcards '*/relay/install.sh'
+sudo bash install.sh --source /root/pocket-agents.tar.gz
 ```
 
 之后用同一个脚本查看和维护（把脚本留在服务器上，或每次用上面的 `curl … | sudo bash -s -- 命令` 形式）：
@@ -191,7 +191,7 @@ curl https://1.2.3.4:8443/api/session
 
 ## 第三步：电脑端填地址和密码
 
-打开电脑上的 Remote AI：
+打开电脑上的 Pocket Agents：
 
 1. “连接方式”点“我的中转”。这一步只是打开页签，现在的连接不会断。
 2. 点下面的选择框，选“添加自己的中转…”。
@@ -204,7 +204,7 @@ curl https://1.2.3.4:8443/api/session
 | 地址需完整填写 | 地址以 `https://` 开头，后面是域名或 IP，需要时带端口，例如 `https://1.2.3.4:8443` |
 | 连不上中转 | 服务器没开、端口没有放行，或地址里的端口写错 |
 | https 证书无效或已过期 | 证书和地址不匹配，或续期没有成功。在服务器上重新签发，并确认续期的定时任务还在 |
-| 这个地址上没有 Remote AI 中转 | 地址指到了别的网站，或 web 服务器没有把请求转给中转 |
+| 这个地址上没有 Pocket Agents 中转 | 地址指到了别的网站，或 web 服务器没有把请求转给中转 |
 | 中转不接受这个密码 | “密码”一栏要填服务器上 `sudo bash install.sh password` 显示的密码 |
 | 密码错了太多次 | 同一个地址连续输错 6 次会被锁 15 分钟，等一会儿再试 |
 
@@ -230,10 +230,10 @@ Linux 电脑端用 `--url` 指定中转地址，见 [Linux 电脑端](LINUX.md)�
 电脑端和 App 更新之后，建议把中转也更新到同一版本：新版本的页面和终端功能由中转提供。从手机切换线路（1.2.0 起）时，要切换到的中转需为 1.2.0 或更高版本。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/KangWang42/remote-ai/main/relay/install.sh | sudo bash -s -- update
+curl -fsSL https://raw.githubusercontent.com/EthanWangHaven/Pocket_Agents/main/relay/install.sh | sudo bash -s -- update
 ```
 
-这样更新用的是最新的安装脚本，它对服务本身的改进（例如 1.2.1 对启动失败的处理）会一并生效。服务器不能访问 GitHub 时，按安装时的方法把源码包和其中的 `install.sh` 传上去，运行 `sudo bash install.sh update --source /root/remote-cli.tar.gz`。
+这样更新用的是最新的安装脚本，它对服务本身的改进（例如 1.2.1 对启动失败的处理）会一并生效。服务器不能访问 GitHub 时，按安装时的方法把源码包和其中的 `install.sh` 传上去，运行 `sudo bash install.sh update --source /root/pocket-agents.tar.gz`。
 
 ### 自动更新（可选）
 
@@ -268,7 +268,7 @@ https 的配置与前面完全相同。它和自己的中转有这些不同：
 - 同一个来访地址一天最多申请 6 个空间；一个月没有用过的空间自动清理。`sudo bash install.sh status` 显示现在有多少台电脑的空间。
 - 终端的输入和输出经过这台服务器。运营公共中转意味着使用者把这些内容托付给你，请只在你愿意承担这一点时开放，并保持系统和中转是新的。
 
-**让电脑端列出它。** 电脑端“公共中转”页签里的线路来自一份清单，默认是本项目仓库根目录的 [`public-relays.json`](../public-relays.json)：
+**让电脑端列出它。** 电脑端“公共中转”页签里的线路来自一份清单，读取本项目仓库根目录的 [`public-relays.json`](../public-relays.json)。仓库中默认是空清单：
 
 ```json
 {"relays": [{"name": "线路 1", "url": "https://relay.example.com", "key": ""}]}
@@ -285,19 +285,15 @@ python tools/relay_list.py hide "线路 1" https://relay.example.com 口令
 
 `hidden` 只是让地址不以明文出现，防的是随手翻看、搜索和按地址扫描的程序，不是加密：电脑端要连接就必须知道地址，读过源码的人同样可以把它还原出来。电脑端窗口和 App 都不显示公共中转的地址。要让扫到地址的人不能随意申请空间，安装时用 `--key` 设一个口令，并把它一起放进 `hidden`。电脑端启动时和之后每 6 小时读一次清单，所以增加、更换或撤掉一个中转只需要改这个文件，不需要发新版本；清单为空时，电脑端只显示使用者自己的中转。想用自己的清单时，给电脑端设置环境变量 `REMOTECLI_RELAYS`，值为清单的地址或本机文件路径。
 
-### 广州公共中转的维护
+### 公共中转的运维
 
-“广州公共中转”使用上述公共空间机制，最多容纳 100 台电脑。空间申请口令单独生成，与服务器登录密码无关；清单采用 `hidden` 字段保存连接信息。
+Pocket Agents 仓库根目录的 [`public-relays.json`](../public-relays.json) 默认是空清单 `{"relays":[]}`，不会自动连接任何第三方中转。只有你决定给其他人提供固定地址时，才需要部署公共中转并维护这份清单。
 
-服务器上的 `remote-cli-relay` 是开机自启的 systemd 服务，只监听 `127.0.0.1:8722`。HTTPS 由 Docker 容器 `remote-cli-proxy` 提供，对外端口为 8443；80 端口用于证书签发和续期，两者都需在云安全组中保持放行。
-
-IP 证书由 Let's Encrypt 签发。`remote-cli-cert-renew.timer` 每 6 小时检查一次续期，证书配置为每 3 天续期，成功后自动检查并重载 nginx。可用以下命令查看服务与续期状态：
+公共中转应只监听本机的 `127.0.0.1:8722`，由 HTTPS 反向代理对外；按需设置 `--key` 限制申请，并用 `--spaces` 限制电脑数量。定期检查服务和磁盘占用：
 
 ```bash
-systemctl status remote-cli-relay remote-cli-cert-renew.timer
-systemctl list-timers remote-cli-cert-renew.timer
-journalctl -u remote-cli-cert-renew.service --since '7 days ago'
-docker exec remote-cli-proxy nginx -t
+systemctl status remote-cli-relay
+journalctl -u remote-cli-relay --since '7 days ago'
 ```
 
 ## 手动运行
@@ -305,7 +301,7 @@ docker exec remote-cli-proxy nginx -t
 不用安装脚本时，中转就是一个命令：
 
 ```bash
-git clone https://github.com/KangWang42/remote-ai && cd remote-ai
+git clone https://github.com/EthanWangHaven/Pocket_Agents && cd Pocket_Agents
 RCLI_PASSWORD='一个足够长的密码' python3 relay/server.py --host 127.0.0.1 --port 8722 --data /var/lib/remote-cli
 ```
 

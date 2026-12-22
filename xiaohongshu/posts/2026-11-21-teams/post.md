@@ -4,7 +4,7 @@ tags: [AI编程, codex, howto入门codex, howto用AI手搓APP]
 ---
 用 Claude Code、Codex 写代码久了，发现一个 AI 干活，总有几件事要我守着：它说做完了，测试其实没跑；想让另一个 AI 审一遍，得我来回复制；两种做法拿不准；做到一半额度用完。
 
-所以 Remote AI 最近几个版本都在做一件事：让几个 AI 自己配合，我在手机上看着就行。
+所以 Pocket Agents 最近几个版本都在做一件事：让几个 AI 自己配合，我在手机上看着就行。
 
 现在“协作”里可以新建协作任务，有三种方式：
 1 写审：一个写一个审，审查意见自动退回，直到通过
@@ -15,4 +15,4 @@ tags: [AI编程, codex, howto入门codex, howto用AI手搓APP]
 
 中途想补充，可以直接插话、单独提醒某个成员，也能换 AI 接手或者停止。Windows 电脑端也能发起，手机和电脑看到的是同一个任务。
 
-还是原来的原则：用的是电脑上已经登录的 Claude Code 和 Codex，代码和对话都留在自己电脑上，不用注册账号。开源免费，目前支持 Windows 电脑和 Android 手机，暂时没有 iOS。GitHub 搜 remote-ai（KangWang42/remote-ai）就能下载，用着有问题欢迎来提问
+还是原来的原则：用的是电脑上已经登录的 Claude Code 和 Codex，代码和对话都留在自己电脑上，不用注册账号。开源免费，目前支持 Windows 电脑、Android 手机和 iOS（iOS 安装包未签名，需要自行签名安装）。GitHub 搜 Pocket Agents（EthanWangHaven/Pocket_Agents）就能下载，用着有问题欢迎来提问

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace RemoteCli {
 /// Quota-aware automatic resume & cross-AI failover coordinator (multi-instance, no globals).
-/// Inspired by T3 Code's UsageLimitRecoveryWorker combined with Remote AI's local quota telemetry:
+/// Inspired by T3 Code's UsageLimitRecoveryWorker combined with Pocket Agents' local quota telemetry:
 /// 1) Arms a one-shot idempotent wake-up at `resetAtMs` when a turn fails due to `quota`/`rate_limit`
 ///    (guarding against expired timestamps and >24h stale windows so retry loops never happen).
 /// 2) Recommends a headroom-available peer tool and builds a token-budgeted portable handoff prompt

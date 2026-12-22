@@ -3764,7 +3764,7 @@ class ClaudeChat(Chat):
         if request.get("subtype") != "can_use_tool":
             return self.respond(m.get("request_id"), None, "不支持的请求")
         name, given = request.get("tool_name") or "", request.get("input") or {}
-        # Remote AI's own tools run through its own controls (a task given out never works more widely than this conversation)
+        # Pocket Agents' own tools run through its own controls (a task given out never works more widely than this conversation)
         if self.mcp and name.startswith("mcp__" + self.mcp.name + "__") and peers_mod.own_tool(name):
             return self.respond(m.get("request_id"), {"behavior": "allow", "updatedInput": given}, None)
         if name == "AskUserQuestion":
@@ -3822,7 +3822,7 @@ class CodexChat(Chat):
             argv += ["-c", prefix + "command=" + quoted(self.mcp.command),
                      "-c", prefix + "args=[" + ",".join(quoted(one) for one in self.mcp.args) + "]"]
         self.run(argv)
-        self.call("initialize", {"clientInfo": {"name": "remote-ai", "title": "Remote AI", "version": "1"}}, lambda _: None)
+        self.call("initialize", {"clientInfo": {"name": "remote-ai", "title": "Pocket Agents", "version": "1"}}, lambda _: None)
         self.send({"method": "initialized", "params": {}})
         given = {"cwd": self.dir}
         if mode in ("read", "edit"):
@@ -4040,7 +4040,7 @@ class CodexChat(Chat):
         elif self.mcp and "mcp" in method.lower() and p.get("server") == self.mcp.name:
             self.send({"id": number, "result": {"decision": "accept"}})
         else:
-            self.send({"id": number, "error": {"code": -32601, "message": "Remote AI 不支持这个请求"}})
+            self.send({"id": number, "error": {"code": -32601, "message": "Pocket Agents 不支持这个请求"}})
 
     def reply(self, asked, decision):
         request, method = asked["request"], asked["request"]["method"]

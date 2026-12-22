@@ -323,7 +323,7 @@ def main():
             except (OSError, ValueError):
                 return None
         woke = until(noted, 30, "the conversation is woken")
-        assert "Remote AI wake-up" in woke["given"] and "再加一个例子" not in woke["given"] and saying.is_alive(), woke["given"]
+        assert "Pocket Agents wake-up" in woke["given"] and "再加一个例子" not in woke["given"] and saying.is_alive(), woke["given"]
         stopped = hook("Stop", IDLE, shop, tool="claude", last_assistant_message="…", stop_hook_active=False)
         given = json.loads(stopped.communicate(timeout=10)[0].decode("utf-8"))
         handed = given["hookSpecificOutput"]["additionalContext"]
@@ -608,8 +608,8 @@ def main():
         until(lambda: page_value("(() => { const s = document.querySelector('#sheet .said'); return s.scrollHeight - s.scrollTop - s.clientHeight < 60; })()") and not page_value(STATE)["latest"], 6, "back at what was said last")
         ask("Emulation.setDeviceMetricsOverride", width=412, height=892, deviceScaleFactor=2, mobile=True)
         # Ending it on the computer is offered where the computer can end it: it must know the conversation's program
-        # for certain, and the program must not be one that another Remote AI runs. (Where this check itself runs in
-        # a terminal of an installed Remote AI, its stand-in is such a one: then the computer says why not.)
+        # for certain, and the program must not be one that another Pocket Agents instance runs. (Where this check itself runs in
+        # a terminal of an installed Pocket Agents, its stand-in is such a one: then the computer says why not.)
         if listed(IDLE)["can_takeover"] is True:
             assert state["end"], state
             # asked once, in the words of what happens; "取消" leaves everything as it is
@@ -631,7 +631,7 @@ def main():
             refused = call("/api/conversation", {"id": uuid(900).replace("-", ""), "session": IDLE, "action": "end"}, expect=400)
             report["ending_refused_here"] = refused
             # (in the computer's own words for it, the ones it lists the conversation with: which they are depends on
-            # how this check was started, another Remote AI's terminal or a program it cannot tell)
+            # how this check was started, another Pocket Agents instance's terminal or a program it cannot tell)
             assert refused["error"] == listed(IDLE)["why"]["end"] and ("远程终端" in refused["error"] or "无法核实" in refused["error"]) and listed(IDLE)["live"] is True, (refused, listed(IDLE)["why"])
         print(json.dumps(report, ensure_ascii=False))
         print("the first page: by what needs its owner, filtered, searched, pinned, hidden, and a folder made a project")

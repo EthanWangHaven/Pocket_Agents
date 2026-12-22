@@ -1,6 +1,6 @@
 /**
  * Single source of truth for provider capabilities, tool catalog, and the
- * 11-state unified agent attention priority across all Remote AI surfaces.
+ * 11-state unified agent attention priority across all Pocket Agents surfaces.
  */
 
 export interface ProviderCapabilitiesV2 {

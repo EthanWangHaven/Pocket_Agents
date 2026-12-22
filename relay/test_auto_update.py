@@ -30,6 +30,10 @@ def _make_release_tarball(path, version, extra_files=None):
 
 
 class AutoUpdateTests(unittest.TestCase):
+    def test_default_release_source_is_project_repository(self):
+        self.assertEqual(au.DEFAULT_API, "https://api.github.com/repos/EthanWangHaven/Pocket_Agents/releases/latest")
+        self.assertEqual(au.DEFAULT_TARBALL, "https://codeload.github.com/EthanWangHaven/Pocket_Agents/tar.gz/refs/tags/v{version}")
+
     def test_parse_version_only_accepts_formal_semver(self):
         self.assertEqual(au.parse_version("v1.27.0"), (1, 27, 0))
         self.assertEqual(au.parse_version("1.28.2"), (1, 28, 2))

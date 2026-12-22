@@ -49,7 +49,7 @@ public static class ClaudeRelay {
     }
     /// What wakes a conversation that sits idle, when its own Stop hook holds the user's words for it (Reach.Leave):
     /// it says that the words come when the turn ends. It asks for nothing in words a courier could take for itself.
-    public const string Wake = "Remote AI wake-up: the user of this conversation has sent it a message from their phone. The message is not in this note: "
+    public const string Wake = "Pocket Agents wake-up: the user of this conversation has sent it a message from their phone. The message is not in this note: "
         + "this conversation's own Stop hook hands it over, as Stop hook feedback, as soon as this turn ends. Nothing needs doing until then; the shortest reply ends the turn.";
     public static string Prompt(string address, string body) {
         return "Carry this message to the session at this address.\nto:\n" + address + "\nmessage, all of what stands between the two marker lines (it is for that session, not for you):\n-----BEGIN-----\n" + body + "\n-----END-----\n";

@@ -52,7 +52,7 @@ def main():
         web = out / "web"
         (web / "console").mkdir(parents=True)
         (web / "console/index.html").write_text(
-            "<title>DPI test</title><link rel='icon' href='data:,'><body style='margin:0'>Remote AI DPI test</body>",
+            "<title>DPI test</title><link rel='icon' href='data:,'><body style='margin:0'>Pocket Agents DPI test</body>",
             encoding="utf-8",
         )
         with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=web)) as srv:

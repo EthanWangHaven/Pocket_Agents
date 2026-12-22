@@ -39,7 +39,7 @@ public sealed class Reach : IDisposable {
     /// at its own question it could only be answered there, and its owner may be away for days: told this, it stops
     /// and says what it needs, and is told from the phone when to go on. Read by the model: changed only together
     /// with runs on the real tools.
-    public const string Deferred = "The user is away from the computer and has not answered this request on their phone (Remote AI app) in time, so it is not allowed for now. "
+    public const string Deferred = "The user is away from the computer and has not answered this request on their phone (Pocket Agents app) in time, so it is not allowed for now. "
         + "Do not try to get the same thing done another way. Stop here and say in one or two sentences what you need permission for: the user will read that on their phone and tell you when to go on.";
     /// How long a tool that stops can be kept waiting for the phone's message, in seconds, as the program's owner
     /// chooses: not at all unless they ask for it. A tool shows its hook as running all the while it is kept, and a
@@ -63,7 +63,7 @@ public sealed class Reach : IDisposable {
     }
     /// What Claude Code shows on its screen while its Stop hook runs, in place of "running stop hook". It is read by
     /// the person at the computer, not by the model, and is seen for a moment at every stop.
-    public const string Waiting = "Remote AI 查收手机消息";
+    public const string Waiting = "Pocket Agents 查收手机消息";
     public const int Patience = 2000;       // what the tools are told a hook may take, in seconds: longer than any hold
     public static readonly string[] Events = { "SessionStart", "UserPromptSubmit", "PermissionRequest", "Stop", "SessionEnd" };
     /// Claude Code is heard before each step it takes as well: there it can be told to stop (Stop). Answered with
@@ -93,7 +93,7 @@ public sealed class Reach : IDisposable {
         return said;
     }
     /// What Claude Code shows where it was stopped. Read by the person at the computer, not by the model.
-    public const string StoppedFromPhone = "已从手机停止（Remote AI）";
+    public const string StoppedFromPhone = "已从手机停止（Pocket Agents）";
     const string Uuid = @"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z";
 
     /// What is known of one conversation. Status: "busy" (the tool works), "confirm" (it asks for permission),
@@ -259,13 +259,13 @@ public sealed class Reach : IDisposable {
     /// What stands in front of a message that a hook hands to its tool as its user's words from the phone.
     // (How a tool takes a message hangs on its wording: these words were tried with the real tools, and a change
     // of them is tried again before it goes out.)
-    public const string FromPhone = "Message from the user, sent from their phone through the Remote AI app";
+    public const string FromPhone = "Message from the user, sent from their phone through the Pocket Agents app";
     /// What stands in front of the phone's words where they are handed to a tool between two of its steps. Read by
     /// the model: changed only together with runs on the real tool.
     public const string BetweenSteps = FromPhone + " while you are working on their earlier request. It is their newest message in this conversation: take it into account from here on.\n\n";
     /// The names by which what this program wrote into a conversation is known as its own: the one it has, and the
     /// one it had (conversations written then are still read).
-    public static readonly string[] Names = { "Remote AI", "Remote CLI" };
+    public static readonly string[] Names = { "Pocket Agents", "Remote AI", "Remote CLI" };
     /// The phone's answer to a request for permission.
     public void Answer(string tool, string session, string ask, bool allow, string scope = "once") {
         lock (gate) {
@@ -482,7 +482,7 @@ public sealed class Reach : IDisposable {
         if (!verdict.HasValue) return Nothing;
         var decision = new Dictionary<string, object> { { "behavior", verdict.Value ? "allow" : "deny" } };
         if (verdict.Value && savedPermission != null) decision["updatedPermissions"] = new object[] { savedPermission };
-        if (!verdict.Value) decision["message"] = deferred ? Deferred : "The user declined this from their phone (Remote AI app).";
+        if (!verdict.Value) decision["message"] = deferred ? Deferred : "The user declined this from their phone (Pocket Agents app).";
         return new[] { json.Serialize(new Dictionary<string, object> { { "hookSpecificOutput", new Dictionary<string, object> { { "hookEventName", "PermissionRequest" }, { "decision", decision } } } }), "0" };
     }
     static Dictionary<string, object> AlwaysSuggestion(Dictionary<string, object> hooked) {

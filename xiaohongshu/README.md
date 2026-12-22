@@ -1,6 +1,6 @@
 # 小红书进度推送
 
-Remote AI 的进展笔记在这里写成稿、画好配图，再经 [xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp)（v2.7.4，Apache-2.0）发到小红书。读取主页和发布都通过它在本机运行的服务完成，不经过第三方服务器。
+Pocket Agents 的进展笔记在这里写成稿、画好配图，再经 [xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp)（v2.7.4，Apache-2.0）发到小红书。读取主页和发布都通过它在本机运行的服务完成，不经过第三方服务器。
 
 | 位置 | 内容 | 进 Git |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ using RemoteCli;
 
 public static class CodexOwnerCheck {
     static void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
-    // A test launched from Remote AI itself has a remote ancestor above this process; severing the parent link of
+    // A test launched from Pocket Agents itself has a remote ancestor above this process; severing the parent link of
     // this test process keeps real fixture process trees intact without leaking the outer launcher into them.
     static Dictionary<int, int> IsolatedParents() {
         var parents = SessionOrigin.Parents();

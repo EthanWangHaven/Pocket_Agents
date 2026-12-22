@@ -59,7 +59,7 @@ public sealed class AcpSpec {
 }
 
 /// Shared ACP `elicitation/create` form parser: converts JSON Schema forms (boolean, enum, oneOf, array/anyOf)
-/// advertised by OpenCode 2.x, Copilot and Antigravity into Pocket Agents's question/choice cards.
+/// advertised by OpenCode 2.x, Copilot and Antigravity into Pocket Agents' question/choice cards.
 public static class AcpFormElicitation {
     public const string Method = "elicitation/create";
 
@@ -72,7 +72,7 @@ public static class AcpFormElicitation {
         var props = AcpUtil.At(schema, "properties") as Dictionary<string, object>;
         if (props == null || props.Count == 0) return null;
 
-        // Pocket Agents's question card supports a single choice/boolean prompt cleanly; multi-field forms decline safely.
+        // Pocket Agents' question card supports a single choice/boolean prompt cleanly; multi-field forms decline safely.
         if (props.Count != 1) {
             return new AcpRequestResult {
                 Handled = true,

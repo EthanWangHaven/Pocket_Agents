@@ -151,7 +151,7 @@ terminals already shows it. `state` is `starting`, `running` or `closed`; `statu
 `origin` describes the user-facing host, independently of `host` (writer ownership and takeover protection).
 Windows checks the nearest recognized ancestor, verifies parent start times, and supports Positron, VS Code
 (including Insiders), RStudio/rsession, Cursor, Windsurf and JetBrains hosts. A more distant ancestor cannot replace
-that host; Remote AI ancestry still protects its child processes. Codex's explicit `originator: codex-tui` denotes
+that host; Pocket Agents ancestry still protects its child processes. Codex's explicit `originator: codex-tui` denotes
 a terminal even with `source: vscode`. When a detached daemon has lost the foreground ancestry, that pair only
 identifies an editor terminal (`origin: 编辑器`, `kind: 终端`), not a specific editor. No other project's running
 process is used to guess the host. The writer remains `host: shared` and cannot be terminated by a display hint.
@@ -304,7 +304,7 @@ to held requests. Switching to the background cancels the active reader; returni
 | `project_remove` | `name`. The folder and what is in it stay. A project that stands in the computer's own settings (`fixed`) is renamed or removed from the phone only where the computer says it does that (the `projects` capability: the Windows program, for the projects added in its window); else the relay refuses |
 | `update` | none. The program on the computer looks for a newer release of itself and installs it; needs the `update` capability |
 
-Each computer can run up to 16 Remote AI terminals and structured chats at a time. New starts, saved-session
+Each computer can run up to 16 Pocket Agents terminals and structured chats at a time. New starts, saved-session
 resumes and Windows collaboration members share the limit. The relay counts pending starts as well as running
 terminals. Closing one frees a slot when the computer reports it closed.
 
@@ -404,7 +404,7 @@ The Windows agent sets both tools' `SessionEnd` command hooks to `3` seconds, wi
 [Codex's supported limit](https://learn.chatgpt.com/docs/hooks) and
 [Claude Code's shutdown budget](https://code.claude.com/docs/en/hooks#sessionend).
 Hooks that only report state use `10` seconds; only `PermissionRequest` and `Stop` retain `2000` seconds for
-phone interaction. Checking the installed hooks replaces Remote AI's previous timeouts, preserving other
+phone interaction. Checking the installed hooks replaces Pocket Agents' previous timeouts, preserving other
 hooks and the configuration backup. Codex may require reviewing the changed definitions in `/hooks` again.
 
 - `messages[].role` is `user`, `assistant`, `tool` (one step of the tool's: for Claude Code its name and what it is
@@ -1000,7 +1000,7 @@ aborts MCP tool calls at 180 seconds and spills outputs above ~10 KB UTF-8 to di
 budget on both `ask_ai` and `start_collaboration` confirmation waits, and head-tail fold replies above 8,600 UTF-8 bytes
 so responses return inline cleanly. `tools/list`
 omits the caller itself in `ask_ai` and embeds each peer's current quota and tight (>=80%) warning from `Quotas.cs`.
-CLI-level tool permission prompts for `ask_ai` and `start_collaboration` are auto-approved (the latter uses Remote AI's
+CLI-level tool permission prompts for `ask_ai` and `start_collaboration` are auto-approved (the latter uses Pocket Agents'
 own phone confirmation card) and shown as `step` items (`请教 <工具>：...` / `发起协作 · ...`). The consulted
 peer runs in `read` mode without MCP (preventing recursion), receives a compact read-only workspace snapshot on its first
 turn, automatically denies write/command permission prompts
@@ -1038,7 +1038,7 @@ conversation that is itself such a task can consult peers (`ask_ai`, plus `list_
 
 When a task's turn ends (`done` → completed, `stopped` → cancelled, `failed`), its conversation is closed and its
 result is told to the giver with `say`: at once where the giver is `idle`, else when the giver's turn ends; results of
-several tasks that ended meanwhile go in one message. The message begins `【子任务结果】…由 Remote AI 送回，不是用户的新要求`,
+several tasks that ended meanwhile go in one message. The message begins `【子任务结果】…由 Pocket Agents 送回，不是用户的新要求`,
 gives each task as `## 子任务 <id>（<tool> · <title>）已完成，用时 N 秒` and its result (12,000 characters in all; a
 longer one is folded where it is alone, else pointed to `task_status`), says how many still run, and asks to go on with
 the work. A question with choices from a task is told the same way, beginning `【子任务提问】`. The giver stopped
@@ -1244,7 +1244,7 @@ Use the existing authenticated `POST /api/terminal` operation queue:
 {"id":"0123456789abcdef0123456789abcdef","action":"app_open","tool":"codex","dir":"demo","draft":"Optional unsent text"}
 ```
 
-Only these fields are allowed. `dir` is an existing Remote AI project name, not a caller-provided path.
+Only these fields are allowed. `dir` is an existing Pocket Agents project name, not a caller-provided path.
 Both relay and computer validate it; the computer resolves its allowed absolute directory and verifies
 that it still exists. `draft` defaults to empty, accepts line breaks and tabs and is limited to 1000
 UTF-16 code units for Codex and Claude, or 8000 for Antigravity. Remote control must be enabled. No terminal is created (`terminal` is empty).
@@ -1410,7 +1410,7 @@ Background completion reminders use an explicit completion token from a Claude s
 
 `codex-desktop-control` identifies the Windows agent's native-control protocol support. A session advertises
 `transport: "codex-desktop"` only after a fresh owner discovery and snapshot from the supported application,
-with its working directory matching the folder discovered by the computer (whether or not it is a Remote AI
+with its working directory matching the folder discovered by the computer (whether or not it is a Pocket Agents
 project). `reach` contains `say` while ready and while it
 works (both by the channel: `thread-follower-start-turn` to one that is ready; to one at work the
 application's own message for a turn in progress, `thread-follower-steer-turn` version 1, with the words and
@@ -1636,11 +1636,11 @@ Windows agents auto-detect installed CLI tools across `claude`, `codex`, `agy`, 
 In addition to `chat` (Claude Code `stream-json` and Codex `app-server`) and `chat-agy`, Windows agents advertise per-tool structured chat features for every chat-capable tool: `chat-gemini`, `chat-opencode`, `chat-cursor`, `chat-cline`, `chat-kiro`, `chat-copilot`, and `chat-pi`. Viewers and relays gate `form: "chat"` on both `chat` and the tool's `chat-<tool>` feature flag.
 
 - **ACP dialect engine (`agent-windows/AcpDialects.cs`, `AcpChat.cs`)**: shares one JSON-RPC 2.0 ACP lifecycle across `agy`, `gemini` (`--acp --approval-mode default`, `NO_BROWSER=true`), `opencode` (`acp`, `OPENCODE_CLIENT=acp`, `OPENCODE_ENABLE_QUESTION_TOOL=false`), `cursor` (`--disable-auto-update acp`), `cline` (`--acp`, `CLINE_SESSION_BACKEND_MODE=local`), `kiro` (`acp --agent-engine v3 --auth-method cli`), and `copilot` (`--acp`, scrubbing `COPILOT_ALLOW_ALL` and `COPILOT_ASSISTED_APPROVAL`).
-  - Dialects selectively advertise `elicitation.form` (`agy`, `opencode`, `copilot`) and `_meta.kiro.hooks` (`kiro`), translate `elicitation/create` forms and custom requests (`cursor/ask_question`, `cursor/create_plan`, `agy` `interaction_*` questions, `agy.security.warning`) into Remote AI confirmation/choice cards, normalize tool inputs/outputs/exit codes, and map permission config options (`copilot` `allow_all`: `off`/`auto`/`on`).
+  - Dialects selectively advertise `elicitation.form` (`agy`, `opencode`, `copilot`) and `_meta.kiro.hooks` (`kiro`), translate `elicitation/create` forms and custom requests (`cursor/ask_question`, `cursor/create_plan`, `agy` `interaction_*` questions, `agy.security.warning`) into Pocket Agents confirmation/choice cards, normalize tool inputs/outputs/exit codes, and map permission config options (`copilot` `allow_all`: `off`/`auto`/`on`).
   - Model discovery follows per-tool policy: read-only CLI command (`opencode models`), isolated temporary `--gemini-dir` session (`agy`, removed after exit so user history is not polluted), or live-session observation (`gemini`, `cursor`, `cline`, `kiro`, `copilot`, calling `Models.RecordLive` without spawning throwaway sessions).
 - **Pi JSONL-RPC (`agent-windows/PiChat.cs`)**: drives `pi --mode rpc`, supporting streaming text/thinking deltas, tool execution lifecycle, in-turn `steer`, `abort`, `extension_ui_request` (`confirm`/`select`) dialogs, and prefix-based lifecycle recovery on oversized JSONL frames.
 - **Session IDs & resume arguments (`agent-windows/Tools.cs`, `Transcripts.cs`, `Reach.cs`)**: each `Tool` validates its native session ID format (including `ses_...` for OpenCode, `<ts>_<id>` for Cline, `sess_...` for Kiro, and safe alphanumeric IDs for Gemini, Cursor, Pi, and Copilot, matching `relay/relay.py` `SESSION_TOOLS` and `session_id_ok`) and supplies tool-specific resume flags (`--session`, `--id`, `--resume=`, `chat --tui --resume-id`, `--resume`). `qoder` reuses Claude-compatible hooks (`~/.qoder/settings.json`) and transcript parsing; `pi`, `copilot` (`events.jsonl`), `gemini` (JSON/JSONL), `cursor` (`agent-transcripts`), and `opencode` (SQLite `message`/`part` tables via `ForeignSqlite`) transcripts are parsed natively.
-- **Multi-tool external session discovery & verified takeover (`agent-windows/ExternalSessions.cs`, `CodexSessions.cs`)**: extends `ScanAll`, `session_end`, and `takeover` beyond `claude`/`codex`/`agy` to `qoder`, `opencode`, `pi`, `copilot`, `gemini`, `cursor`, `cline`, and `kiro`, and recognizes `Orca`/`orcad` in `SessionOrigin.HostOf`. Ownership is verified without name-based kills: Qoder `~/.qoder/sessions/*.json` (`pid` + exact UTC `procStart`), Copilot `inuse.<pid>.lock`, Restart Manager single-holder probes on locked transcripts, and single-owner CLI command-line session flags (collapsing wrapper parent-child pairs while refusing multiple independent owners, shared `acp`/`app-server`/`mcp-server`/`--mode rpc` daemons, and Remote AI descendants). Takeover double-checks PID, exact UTC `FILETIME`, and single-owner status immediately before `Process.Kill()` and waits for process exit and lock release.
+- **Multi-tool external session discovery & verified takeover (`agent-windows/ExternalSessions.cs`, `CodexSessions.cs`)**: extends `ScanAll`, `session_end`, and `takeover` beyond `claude`/`codex`/`agy` to `qoder`, `opencode`, `pi`, `copilot`, `gemini`, `cursor`, `cline`, and `kiro`, and recognizes `Orca`/`orcad` in `SessionOrigin.HostOf`. Ownership is verified without name-based kills: Qoder `~/.qoder/sessions/*.json` (`pid` + exact UTC `procStart`), Copilot `inuse.<pid>.lock`, Restart Manager single-holder probes on locked transcripts, and single-owner CLI command-line session flags (collapsing wrapper parent-child pairs while refusing multiple independent owners, shared `acp`/`app-server`/`mcp-server`/`--mode rpc` daemons, and Pocket Agents descendants). Takeover double-checks PID, exact UTC `FILETIME`, and single-owner status immediately before `Process.Kill()` and waits for process exit and lock release.
 - **Shared JSON-RPC server pool (`agent-windows/SharedServerPool.cs`)**: multi-instance launch-keyed pool multiplexing JSON-RPC requests/notifications over a reusable stdio server process with reference-counted leases, idle eviction and graceful retirement.
 
 ### Program Status Protocol (`osc-7501`)
@@ -1658,7 +1658,7 @@ Agents advertising `osc-7501` (`agent-windows/ProgramStatus.cs`, `agent-linux/ag
 
 ## Wire Protocol v2: Multiplexed WS RPC, Incremental Sidebar Feed, Command Output Hub & E2EE v2
 
-Remote AI v2.0 introduces an additive, forward-compatible wire layer (`packages/contracts/`, feature flags `rpc-v2`, `sidebar-feed-v2`, `command-output-hub`, `e2ee-v2`, `review-notes`) while retaining backward compatibility with v1 HTTP/WS endpoints.
+Pocket Agents v2.0 introduces an additive, forward-compatible wire layer (`packages/contracts/`, feature flags `rpc-v2`, `sidebar-feed-v2`, `command-output-hub`, `e2ee-v2`, `review-notes`) while retaining backward compatibility with v1 HTTP/WS endpoints.
 
 ### Multiplexed WebSocket RPC (`GET /api/rpc/ws`)
 

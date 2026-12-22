@@ -4,7 +4,7 @@ import { toolLabel, toolShort, type DeviceInfo, type SessionEntry, type TeamCard
 /**
  * One conversation, wherever it runs. A conversation is its tool and its id in that tool; the terminals the computer
  * runs it in and the record it keeps of it are two views of the same thing and are shown as one. How it runs now:
- *   chat      this program runs it in its tool's structured mode (a Remote AI conversation)
+ *   chat      this program runs it in its tool's structured mode (a Pocket Agents conversation)
  *   screen    this program runs it on its tool's own screen (a terminal)
  *   elsewhere a program of the computer's own has it open (the user's terminal, a desktop app)
  *   idle      nobody has it open: its record, which a message goes on with
@@ -438,7 +438,7 @@ export function canTakeOver(t: Thread): Ability {
   return t.record?.can_takeover ? yes : no(t.record?.takeover_reason || '无法确认是哪个程序打开了它');
 }
 
-/** Whether sending a message can seamlessly take over an idle external CLI into a Remote AI chat. */
+/** Whether sending a message can seamlessly take over an idle external CLI into a Pocket Agents chat. */
 export function canAutoTakeOver(t: Thread, features?: string[]): boolean {
   if (t.runtime !== 'elsewhere') return false;
   if (canSay(t).ok) return false;

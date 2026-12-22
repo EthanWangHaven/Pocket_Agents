@@ -1247,7 +1247,7 @@ public sealed partial class App : Form {
             (updateRow = new SettingRow("版本 " + Version, UpdateAbout, updateControls, 300, 32)) };
         for (int i = 0; i < all.Length; i++) Place(rows, all[i], 2, 6 + i * 41, 648, 41);
         Action(settings, "打开数据文件夹", Theme.IconOpen, ButtonKind.Normal, 28, 552, 150, 36, (s, e) => { try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + dataDir + "\"")); } catch (Exception) { } });
-        Action(settings, "项目主页", Theme.IconGlobe, ButtonKind.Ghost, 186, 552, 110, 36, (s, e) => { try { Process.Start(new ProcessStartInfo("https://github.com/KangWang42/remote-ai") { UseShellExecute = true }); } catch (Exception) { } });
+        Action(settings, "项目主页", Theme.IconGlobe, ButtonKind.Ghost, 186, 552, 110, 36, (s, e) => { try { Process.Start(new ProcessStartInfo("https://github.com/EthanWangHaven/Pocket_Agents") { UseShellExecute = true }); } catch (Exception) { } });
         Action(settings, "安装终端工具", Theme.IconTerminal, ButtonKind.Normal, 310, 552, 150, 36, (s, e) => ToolInstaller.Show(this, dataDir));
         Action(settings, "退出 Pocket Agents", Theme.IconPower, ButtonKind.Danger, 530, 552, 150, 36, (s, e) => Quit());
 

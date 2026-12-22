@@ -34,10 +34,8 @@ public sealed class UpdateChecks {
 
 /// GitHub Releases updater. It accepts only the repository's HTTPS release asset and checks its digest.
 public static class AutoUpdater {
-    /// The repository on GitHub, under the name it is to have and the one it had: it is renamed with the product,
-    /// and a program installed before or after that finds its releases under either. They are asked in this order;
-    /// one that is not there (yet, or any more) is passed over.
-    public static readonly string[] Repositories = { "KangWang42/remote-ai", "KangWang42/remote-cli" };
+    /// The repository on GitHub that publishes this program's releases.
+    public static readonly string[] Repositories = { "EthanWangHaven/Pocket_Agents" };
     /// Whether an address is a release file of this repository.
     public static bool Ours(string url) {
         foreach (string name in Repositories) if ((url ?? "").StartsWith("https://github.com/" + name + "/releases/download/", StringComparison.OrdinalIgnoreCase)) return true;

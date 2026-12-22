@@ -42,7 +42,7 @@ public static class ProgramStatus {
         public Report Report;
     }
 
-    /// Maps a ProgramStatus root report into Remote AI's terminal status vocabulary (`busy`, `confirm`, `idle`, or "").
+    /// Maps a ProgramStatus root report into Pocket Agents' terminal status vocabulary (`busy`, `confirm`, `idle`, or "").
     public static string ToTerminalStatus(Report report) {
         if (report == null || report.State == "clear") return "";
         if (report.State == "working") return "busy";

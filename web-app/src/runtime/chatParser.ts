@@ -14,7 +14,7 @@ function boundToolOutput(prev: string, added: string): string {
 const DECIDED: Record<string, string> = { allow: '已允许', always: '已总是允许', deny: '已拒绝', gone: '已不再等待' };
 const HANDOVER_SEP = '\n\n【现在的要求】\n';
 
-/** What Remote AI brought back from the tasks a conversation gave out: shown folded, not as the user's words. */
+/** What Pocket Agents brought back from the tasks a conversation gave out: shown folded, not as the user's words. */
 export const RELAYED = /^【子任务(结果|提问)】/;
 
 function stripHandoverAsk(text: string): string {

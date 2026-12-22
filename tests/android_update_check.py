@@ -5,6 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 java = root / "android/src/io/github/kangwang42/remotecli"
 source = (java / "GithubUpdater.java").read_text(encoding="utf-8")
+assert 'static final String[] REPOSITORIES = {"EthanWangHaven/Pocket_Agents"};' in source
 write = source.index('try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite("base.apk"')
 commit = source.index("session.commit", write)
 close = source.index("\n            }\n            Intent status", write)

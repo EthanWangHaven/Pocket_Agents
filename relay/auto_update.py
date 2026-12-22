@@ -1,4 +1,4 @@
-"""Safe automatic updater for self-hosted and public Remote AI relays.
+"""Safe automatic updater for self-hosted and public Pocket Agents relays.
 
 Checks GitHub's Latest formal release (`vX.Y.Z`), downloads the matching tag archive only when a
 strictly newer release is published, compiles and verifies the staged release before atomically
@@ -21,8 +21,8 @@ import urllib.request
 from pathlib import Path
 
 DEFAULT_ROOT = Path("/opt/remote-cli")
-DEFAULT_API = "https://api.github.com/repos/KangWang42/remote-ai/releases/latest"
-DEFAULT_TARBALL = "https://codeload.github.com/KangWang42/remote-ai/tar.gz/refs/tags/v{version}"
+DEFAULT_API = "https://api.github.com/repos/EthanWangHaven/Pocket_Agents/releases/latest"
+DEFAULT_TARBALL = "https://codeload.github.com/EthanWangHaven/Pocket_Agents/tar.gz/refs/tags/v{version}"
 DEFAULT_SERVICES = ("remote-cli-relay.service", "remote-cli-public.service")
 VERSION_RE = re.compile(r'^VERSION\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"\s*$', re.MULTILINE)
 SEMVER_RE = re.compile(r"^v?([0-9]+)\.([0-9]+)\.([0-9]+)$")
@@ -53,7 +53,7 @@ def fetch_latest_release(api_url=DEFAULT_API, timeout=15):
         api_url,
         headers={
             "Accept": "application/vnd.github+json",
-            "User-Agent": "RemoteAI-Relay-Updater",
+            "User-Agent": "PocketAgents-Relay-Updater",
         },
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -233,7 +233,7 @@ def run_update(root=DEFAULT_ROOT, api_url=DEFAULT_API, tarball_template=DEFAULT_
     tar_url = tarball_template.format(version=latest_ver)
     with tempfile.TemporaryDirectory(prefix="rcli-update-", dir=str(root)) as tmp:
         archive = Path(tmp) / ("v%s.tar.gz" % latest_ver)
-        req = urllib.request.Request(tar_url, headers={"User-Agent": "RemoteAI-Relay-Updater"})
+        req = urllib.request.Request(tar_url, headers={"User-Agent": "PocketAgents-Relay-Updater"})
         with urllib.request.urlopen(req, timeout=60) as resp, open(archive, "wb") as out:
             shutil.copyfileobj(resp, out)
         _safe_extract_release(archive, stage_dir)
@@ -267,7 +267,7 @@ def run_update(root=DEFAULT_ROOT, api_url=DEFAULT_API, tarball_template=DEFAULT_
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Auto-update Remote AI relay to the latest formal GitHub release.")
+    parser = argparse.ArgumentParser(description="Auto-update Pocket Agents relay to the latest formal GitHub release.")
     parser.add_argument("--root", default=str(DEFAULT_ROOT))
     parser.add_argument("--api", default=DEFAULT_API)
     parser.add_argument("--force", action="store_true")

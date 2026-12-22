@@ -353,7 +353,7 @@ public static class Antigravity {
     }
 
     // Independent consoles with no bound conversation yet. Report only the start time,
-    // excluding Remote AI's own managed terminals and any agy process already represented as a live session.
+    // excluding Pocket Agents' own managed terminals and any agy process already represented as a live session.
     internal static long[] ExternalStarts(string executable, int[] ownedRoots, IEnumerable<int> knownPids = null) {
         var starts = new List<long>();
         if (String.IsNullOrEmpty(executable)) return starts.ToArray();

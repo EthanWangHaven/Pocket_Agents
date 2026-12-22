@@ -18,7 +18,7 @@ function sayWay(t: Thread): string {
   return s?.transport === 'codex-desktop' || s?.transport === 'agy-desktop' ? s.transport : '';
 }
 
-/** Says something. A conversation nobody has open is gone on with as a Remote AI conversation: resolves with its terminal. */
+/** Says something. A conversation nobody has open is gone on with as a Pocket Agents conversation: resolves with its terminal. */
 export async function say(t: Thread, text: string, attachments: string[] = [], id?: string): Promise<string | void> {
   if (t.runtime === 'chat' && t.terminal) {
     await terminalOp({ action: 'say', terminal: t.terminal.id, text, ...(id ? { id } : {}), ...(attachments.length ? { attachments } : {}) });

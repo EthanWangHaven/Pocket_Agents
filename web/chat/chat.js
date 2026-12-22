@@ -218,7 +218,7 @@
     const at = raw.indexOf(HANDOVER_SEP);
     return at >= 0 ? raw.slice(at + HANDOVER_SEP.length) : raw;
   }
-  // What Remote AI brought back from the tasks this conversation gave out: folded, it is not the user's words.
+  // What Pocket Agents brought back from the tasks this conversation gave out: folded, it is not the user's words.
   const RELAYED = /^【子任务(结果|提问)】/;
   function relayedNode(text) {
     const kind = RELAYED.exec(text)[1];

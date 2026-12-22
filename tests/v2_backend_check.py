@@ -1,4 +1,4 @@
-"""Compiles and runs isolated Windows C# unit tests for Remote AI v2 backend modules:
+"""Compiles and runs isolated Windows C# unit tests for Pocket Agents v2 backend modules:
 - LimitRecovery (auto-resume arming, expired-window anti-loop, quota-aware failover, portable handoff)
 - CheckpointSafety (shared workspace isolation, read-only side-chat allowance, provider rollback guard)
 - BotMemory (SOUL.md/MEMORY.md persistence, silent-forget auto-restore, explicit Forget)

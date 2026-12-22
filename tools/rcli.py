@@ -1,4 +1,4 @@
-"""Scriptable Remote AI CLI (`rcli`) speaking WS RPC v2 (`/api/rpc/ws`) with HTTP v1 fallback.
+"""Scriptable Pocket Agents CLI (`rcli`) speaking WS RPC v2 (`/api/rpc/ws`) with HTTP v1 fallback.
 
 Examples:
     python tools/rcli.py --url http://127.0.0.1:8722 --password <pw> status
@@ -25,7 +25,7 @@ WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 
 class RcliClient:
-    """Multi-instance Remote AI CLI client (zero global mutable state)."""
+    """Multi-instance Pocket Agents CLI client (zero global mutable state)."""
 
     def __init__(self, base_url: str, password: str = "", token: str = ""):
         self.base_url = base_url.rstrip("/")
@@ -195,7 +195,7 @@ def _ws_read_frame(sock: socket.socket, buf: bytearray) -> tuple[int, bytes, byt
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="rcli", description="Remote AI scriptable CLI (WS RPC v2)")
+    parser = argparse.ArgumentParser(prog="rcli", description="Pocket Agents scriptable CLI (WS RPC v2)")
     parser.add_argument("--url", default=os.environ.get("RCLI_URL", "http://127.0.0.1:8722"), help="Relay or local direct URL")
     parser.add_argument("--password", default=os.environ.get("RCLI_PASSWORD", ""), help="Access password")
     parser.add_argument("--token", default=os.environ.get("RCLI_TOKEN", ""), help="Existing session token")

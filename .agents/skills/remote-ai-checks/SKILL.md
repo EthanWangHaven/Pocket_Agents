@@ -1,6 +1,6 @@
 ---
 name: remote-ai-checks
-description: 为 Remote AI 的协作会话、应用图标和局域网或公网隧道改动选择并运行对应的项目回归检查。
+description: 为 Pocket Agents 的协作会话、应用图标和局域网或公网隧道改动选择并运行对应的项目回归检查。
 ---
 
 从仓库根目录执行。先看实际改动和已有测试结果，按受影响的行为选入口。构建与参数见 [开发说明](../../../docs/DEVELOPMENT.md)。同一次构建可以供多项检查复用。

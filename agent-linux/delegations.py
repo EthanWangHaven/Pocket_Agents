@@ -294,8 +294,8 @@ class Delegations:
     def _told(self, done, waiting, still):
         """The message that brings results and questions back. It says whose they are, so that it is not taken for
         the user's own words."""
-        text = ["【子任务结果】以下是你派出的子任务的结果，由 Remote AI 送回，不是用户的新要求。" if done else
-                "【子任务提问】你派出的子任务在等回答，由 Remote AI 转来，不是用户的新要求。"]
+        text = ["【子任务结果】以下是你派出的子任务的结果，由 Pocket Agents 送回，不是用户的新要求。" if done else
+                "【子任务提问】你派出的子任务在等回答，由 Pocket Agents 转来，不是用户的新要求。"]
         room = RESULT_CHARS
         for task in done:
             text.append("\n\n## 子任务 %s（%s）%s" % (task["id"], self._who(task), _ending(task)))

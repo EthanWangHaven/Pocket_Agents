@@ -1,4 +1,4 @@
-"""Wire Protocol v2 runtime primitives for Remote AI relays (standard library only).
+"""Wire Protocol v2 runtime primitives for Pocket Agents relays (standard library only).
 
 Every component is multi-instance and carries no module-level mutable state:
 - CommandOutputHub: out-of-band command output streaming with bounded LRU & slow-reader replace fallback.

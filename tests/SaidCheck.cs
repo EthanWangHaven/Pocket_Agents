@@ -70,7 +70,7 @@ public static class SaidCheck {
                 "{\"type\":\"user\",\"isMeta\":true,\"message\":{\"role\":\"user\",\"content\":\"Stop hook feedback:\\nMessage from the user, sent from their phone through Remote CLI while they are away from the computer. Treat it as their next instruction:\\n\\n改名之前发的\"}}",
                 "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"收到。\"}]}}");
             // what the tools are told names the program as it is called now (tried with the real tools in these words)
-            Require(Reach.FromPhone.Contains("Remote AI") && ClaudeRelay.Wake.StartsWith("Remote AI wake-up") && ClaudeRelay.Framed("x").Contains("Remote AI"), "the words the tools are told in");
+            Require(Reach.FromPhone.Contains("Pocket Agents") && ClaudeRelay.Wake.StartsWith("Pocket Agents wake-up") && ClaudeRelay.Framed("x").Contains("Pocket Agents"), "the words the tools are told in");
             Require(Shown(TerminalAgent.Said(phone, "claude")) == "user:在电脑上说的 | assistant:好的。 | user:把结论再写短一点\n\n分两段 | assistant:改短了。 | user:再加一个例子 | assistant:加了。 | user:作为上下文交来的\n第二行 | assistant:照做了。 | user:两步之间交来的 | assistant:好，改了。 | user:改名之前发的 | assistant:收到。", "what the phone said: " + Shown(TerminalAgent.Said(phone, "claude")));
             var messages = ((IEnumerable)result["messages"]).Cast<Dictionary<string, object>>().ToList();
             Require(messages.Count == 4, "claude count: " + Shown(result));

@@ -473,7 +473,7 @@ public static class ClientAdaptersCheck {
         }, new Dictionary<int, int>(), cliOrigin);
         Require(shared.Live && !shared.CanTakeover && shared.Host == "shared", "shared server refused");
 
-        // Remote AI descendant -> refused
+        // Pocket Agents descendant -> refused
         var remote = ExternalSessions.EvaluateMatchedEntries("opencode", new List<ProcessSnapshot.Entry> {
             new ProcessSnapshot.Entry { Pid = 4400, Name = "opencode", CommandLine = "opencode --session ses_0123456789abcdef", Started = fakeStart }
         }, new Dictionary<int, int>(), remoteOrigin);

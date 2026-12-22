@@ -546,7 +546,7 @@ public static class ReachCheck {
             Require(File.ReadAllText(settings, Encoding.UTF8).Contains("保留原样"), "letters of any language are written as they are");
             // (the person had a hook of their own before each step, and one at a stop: this program's stand beside both)
             Require(((IEnumerable)hooks["Stop"]).Cast<object>().Count() == 2 && ((IEnumerable)hooks["PreToolUse"]).Cast<object>().Count() == 2 && hooks.Count == 9 && hooks.ContainsKey("StopFailure"), "the person's own hooks stay, this program's stand beside them: " + String.Join(",", hooks.Keys));
-            Require(Reach.EventsOf("claude").Contains(Reach.Step) && !Reach.EventsOf("codex").Contains(Reach.Step) && Convert.ToInt32(entry0(hooks, Reach.Step, program)["timeout"]) == 10 && Convert.ToString(entry0(hooks, Reach.Step, program)["statusMessage"]) == "Remote AI", "Claude Code is heard before each step, briefly; Codex is not");
+            Require(Reach.EventsOf("claude").Contains(Reach.Step) && !Reach.EventsOf("codex").Contains(Reach.Step) && Convert.ToInt32(entry0(hooks, Reach.Step, program)["timeout"]) == 10 && Convert.ToString(entry0(hooks, Reach.Step, program)["statusMessage"]) == "Pocket Agents", "Claude Code is heard before each step, briefly; Codex is not");
             var mine = (Dictionary<string, object>)((IEnumerable)((Dictionary<string, object>)((IEnumerable)hooks["PermissionRequest"]).Cast<object>().Single())["hooks"]).Cast<object>().Single();
             Require(Convert.ToString(mine["command"]) == program && String.Join(" ", ((IEnumerable)mine["args"]).Cast<object>()) == "--hook claude RemoteCli.reach.abc123" && Convert.ToInt32(mine["timeout"]) == Reach.Patience, "Claude Code is given the program and its arguments apart");
             // the one hook that can run for minutes says on Claude Code's screen what it is doing; the others say nothing
@@ -593,7 +593,7 @@ public static class ReachCheck {
             string migratedCodex = File.ReadAllText(codexHooks, Encoding.UTF8);
             read = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(migratedCodex);
             hooks = (Dictionary<string, object>)read["hooks"];
-            Require(ReachHooks.Installed("codex", program, "RemoteCli.reach.abc123") && Convert.ToInt32(entry0(hooks, "SessionEnd", line)["timeout"]) == 3 && Convert.ToInt32(entry0(hooks, "SessionEnd", "echo keep-session-end")["timeout"]) == 1 && ((IEnumerable)hooks["SessionEnd"]).Cast<object>().Count() == 2, "migration fixes only Remote AI's SessionEnd hook");
+            Require(ReachHooks.Installed("codex", program, "RemoteCli.reach.abc123") && Convert.ToInt32(entry0(hooks, "SessionEnd", line)["timeout"]) == 3 && Convert.ToInt32(entry0(hooks, "SessionEnd", "echo keep-session-end")["timeout"]) == 1 && ((IEnumerable)hooks["SessionEnd"]).Cast<object>().Count() == 2, "migration fixes only the historical SessionEnd hook");
             Require(File.ReadAllText(codexHooks + ".before-remotecli", Encoding.UTF8) == oldCodex, "the old Codex configuration is recoverable");
             ReachHooks.Set("codex", true, program, "RemoteCli.reach.abc123");
             Require(File.ReadAllText(codexHooks, Encoding.UTF8) == migratedCodex, "reinstalling the corrected hooks is idempotent");

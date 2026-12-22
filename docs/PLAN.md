@@ -44,7 +44,7 @@
 
 ## 阶段 2：额度显示
 
-现成做法：CodexBar（开源，macOS 菜单栏）同时显示 Codex、Claude Code、Gemini 等的 5 小时和每周额度及重置时间。它的取数办法可以照搬，界面放在 Remote AI 自己的页面上。
+现成做法：CodexBar（开源，macOS 菜单栏）同时显示 Codex、Claude Code、Gemini 等的 5 小时和每周额度及重置时间。它的取数办法可以照搬，界面放在 Pocket Agents 自己的页面上。
 
 | 工具 | 取数办法 | 状态 |
 | --- | --- | --- |

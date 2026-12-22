@@ -7,12 +7,12 @@
 电脑上问一句，手机上接着问一句，对话仍在原来的应用里。<br>
 离开电脑后，查看进度、发消息、回答确认请求、停止回答，或者打开完整终端继续工作。
 
-[![最新版本](https://img.shields.io/github/v/release/KangWang42/remote-ai?label=Release)](https://github.com/KangWang42/remote-ai/releases/latest)
-[![下载量](https://img.shields.io/github/downloads/KangWang42/remote-ai/total?label=Downloads)](https://github.com/KangWang42/remote-ai/releases)
+[![最新版本](https://img.shields.io/github/v/release/EthanWangHaven/Pocket_Agents?label=Release)](https://github.com/EthanWangHaven/Pocket_Agents/releases/latest)
+[![下载量](https://img.shields.io/github/downloads/EthanWangHaven/Pocket_Agents/total?label=Downloads)](https://github.com/EthanWangHaven/Pocket_Agents/releases)
 ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20Android%20%7C%20iOS%20%7C%20Linux-2f6fe4)
-[![许可：MIT](https://img.shields.io/github/license/KangWang42/remote-ai)](LICENSE)
+[![许可：MIT](https://img.shields.io/github/license/EthanWangHaven/Pocket_Agents)](LICENSE)
 
-[下载](https://github.com/KangWang42/remote-ai/releases/latest) · [三步开始](#三步开始) · [能做什么](#能做什么) · [模型选择](docs/MODELS.md) · [使用说明](docs/GUIDE.md) · [常见问题](docs/FAQ.md)
+[下载](https://github.com/EthanWangHaven/Pocket_Agents/releases/latest) · [三步开始](#三步开始) · [能做什么](#能做什么) · [模型选择](docs/MODELS.md) · [使用说明](docs/GUIDE.md) · [常见问题](docs/FAQ.md)
 
 <img src="docs/images/hero.png" alt="手机上的三个页面：工作台、对话窗口和终端" width="100%">
 
@@ -33,7 +33,7 @@ Pocket Agents 由电脑端程序（Windows 或 Linux）和手机 App（Android �
 
 ## 三步开始
 
-从[最新版本](https://github.com/KangWang42/remote-ai/releases/latest)下载电脑和手机各自对应的安装包。
+从[最新版本](https://github.com/EthanWangHaven/Pocket_Agents/releases/latest)下载电脑和手机各自对应的安装包。
 
 | 设备 | 文件 | 要求 |
 | --- | --- | --- |
@@ -58,8 +58,8 @@ Pocket Agents 由电脑端程序（Windows 或 Linux）和手机 App（Android �
 | --- | --- | --- |
 | 手机和电脑在同一个可信网络 | 局域网 | 延迟最低；首次运行按提示允许 Windows 防火墙访问 |
 | 在外面用，没有服务器 | 公网隧道 | 下载隧道程序后得到临时 HTTPS 地址，无需注册账号 |
-| 想要固定地址 | 公共中转 | 选择现成的线路；内容经该中转服务器传输 |
-| 想用自己的服务器 | 我的中转 | [部署中转](docs/SELF_HOSTING.md)后添加，可保存多条线路 |
+| 想要固定地址 | 我的中转 | [部署中转](docs/SELF_HOSTING.md)后添加；也可以配合 Tailscale 使用 |
+| 想给别人共用 | 公共中转 | 自行部署公共中转并维护 `public-relays.json`；默认清单为空 |
 
 </details>
 
@@ -69,7 +69,7 @@ Pocket Agents 由电脑端程序（Windows 或 Linux）和手机 App（Android �
 
 - Windows 安装包尚无发布者代码签名，系统可能提示“未知发布者”。Android APK 使用固定密钥签名以支持覆盖更新，首次安装需允许对应来源安装应用。
 - 手机更新：进入 App“我的 → 手机 App 更新”。电脑更新：进入“我的 → 已连接的电脑 → 管理”，查看电脑当前版本和在线状态，点击“检查并更新电脑端”；发现新版后由电脑下载、安装并重启。电脑端“设置”也可更新。1.5.7 及更早版本需手动安装一次 1.5.8 或更高版本，之后可以在应用内更新。
-- 项目原名 Remote CLI，安装包和命令仍沿用 `RemoteCli`、`remote-cli`。
+- 为兼容旧安装，安装包、数据目录和命令仍沿用 `RemoteCli`、`remote-cli` 技术命名。
 - Linux 提供后台电脑端，支持远程终端和文件查看，安装方法和差异见 [Linux 说明](docs/LINUX.md)。
 - Linux Python 电脑端支持 OpenCode、Qoder、Cline 的终端和历史对话；手机可查看、继续对话及安排定时提问。Windows 电脑端支持 Claude Code、Codex、Antigravity CLI 和 PowerShell 终端。
 

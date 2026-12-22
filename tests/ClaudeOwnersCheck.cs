@@ -59,7 +59,7 @@ public static class ClaudeOwnersCheck {
             string busyFile = Path.Combine(home, "sessions", busyProcess.Id + ".json"), idleFile = Path.Combine(home, "sessions", idleProcess.Id + ".json");
             var busy = ClaudeSessions.Inspect(busyFile); var idle = ClaudeSessions.Inspect(idleFile);
             Require(busy.Live && idle.Live, "real process fingerprints");
-            // A test launched from Remote AI itself has a remote ancestor above the fixture host.
+            // A test launched from Pocket Agents itself has a remote ancestor above the fixture host.
             var fixtureParents = new Dictionary<int, int> { { busyProcess.Id, children[0].Id } };
             Require(ClaudeSessions.Inspect(busyFile, fixtureParents).Origin == "Positron", "nearest editor in the fixture process tree");
             Require(ClaudeSessions.Preferred(new[] { idle, busy }).Pid == busy.Pid && ClaudeSessions.Preferred(new[] { busy, idle }).Pid == busy.Pid, "busy owner must survive both enumeration orders");

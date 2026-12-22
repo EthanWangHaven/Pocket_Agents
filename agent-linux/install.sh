@@ -2,7 +2,7 @@
 # remote-cli on Linux in one command: the relay and the agent of this computer as services
 # of your own user, a public address, and the code for the phone to scan.
 #
-#   curl -fsSL https://raw.githubusercontent.com/KangWang42/remote-ai/main/agent-linux/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/EthanWangHaven/Pocket_Agents/main/agent-linux/install.sh | bash
 #   curl -fsSL .../install.sh | bash -s -- --dir ~/projects/demo --name my-server
 #
 #   install.sh [--dir PATH[=NAME]]... [--name NAME] [--port N] [--tunnel | --url URL | --lan]
@@ -25,8 +25,8 @@
 # and nothing needs root. Running it again keeps the password, the projects and the settings.
 set -euo pipefail
 
-# The repository under the name it is to have and the one it had (it is renamed with the product): the first that answers.
-sources=("https://codeload.github.com/KangWang42/remote-ai/tar.gz/refs/heads/main" "https://codeload.github.com/KangWang42/remote-cli/tar.gz/refs/heads/main")
+# The repository that publishes this program.
+sources=("https://codeload.github.com/EthanWangHaven/Pocket_Agents/tar.gz/refs/heads/main")
 # cloudflared pinned to one release, checked against the sha256 Cloudflare publishes for
 # each artifact (the digest field of the release API, cross-checked 2026-10-12).
 cf_version="2026.10.0"
@@ -74,7 +74,7 @@ find_source() {
     fi
     command -v tar >/dev/null || fail "需要 tar 来解开下载的程序。"
     fetched="$(mktemp -d)"
-    say "正在下载 remote-cli…"
+    say "正在下载 Pocket Agents…"
     got=""
     for source_url in "${sources[@]}"; do
         if download "$source_url" "$fetched/source.tar.gz" 2>/dev/null; then got=1; break; fi
@@ -312,7 +312,7 @@ PY
     fi
     cat > "$units/remote-cli-relay.service" <<EOF
 [Unit]
-Description=remote-cli relay (what the phone and this computer's agent both connect to)
+Description=Pocket Agents relay (what the phone and this computer's agent both connect to)
 After=network-online.target
 Wants=network-online.target
 
@@ -337,7 +337,7 @@ EOF
         # /etc/cloudflared, and a named tunnel configured there answers 404 for this one.
         : > "$relay_state/cloudflared.yml"
         wanted="[Unit]
-Description=remote-cli public address (Cloudflare quick tunnel to the relay)
+Description=Pocket Agents public address (Cloudflare quick tunnel to the relay)
 After=network-online.target remote-cli-relay.service
 Wants=network-online.target
 

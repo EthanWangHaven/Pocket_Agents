@@ -32,11 +32,8 @@ final class GithubUpdater {
     static final class Release { final int code; final String version, url, sha256, page;
         Release(int code, String version, String url, String sha256, String page) { this.code = code; this.version = version; this.url = url; this.sha256 = sha256; this.page = page; }
     }
-    /**
-     * The repository on GitHub, under the name it is to have and the one it had: it is renamed with the product, and
-     * an app installed before or after that finds its releases under either. One that is not there is passed over.
-     */
-    static final String[] REPOSITORIES = {"KangWang42/remote-ai", "KangWang42/remote-cli"};
+    /** The repository on GitHub that publishes this app's releases. */
+    static final String[] REPOSITORIES = {"EthanWangHaven/Pocket_Agents"};
     /** Whether an address is a release file of this repository. */
     static boolean ours(String url) {
         for (String name : REPOSITORIES) if (url != null && url.startsWith("https://github.com/" + name + "/releases/download/")) return true;

@@ -791,8 +791,8 @@ public sealed class ClaudeChat : Chat {
         }
         string name = Text(request, "tool_name"), shown = Text(request, "display_name");
         var input = At(request, "input");
-        // Built-in Pocket Agents MCP tools run through Pocket Agents's own controls (`ask_ai` is read-only; `start_collaboration`
-        // shows Pocket Agents's own confirmation card; a task given out never works more widely than this conversation).
+        // Built-in Pocket Agents MCP tools run through Pocket Agents' own controls (`ask_ai` is read-only; `start_collaboration`
+        // shows Pocket Agents' own confirmation card; a task given out never works more widely than this conversation).
         if (mcp != null && name.StartsWith("mcp__" + mcp.Name + "__", StringComparison.Ordinal) && Peers.OwnTool(name).Length > 0) {
             Respond(id, new Dictionary<string, object> { { "behavior", "allow" }, { "updatedInput", input ?? new Dictionary<string, object>() } }, null);
             return;
