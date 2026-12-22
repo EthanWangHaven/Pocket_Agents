@@ -135,6 +135,7 @@ def main():
             home_geom = value("(() => { const kpis = Array.from(document.querySelectorAll('.home-kpi-strip .kpi-val')).map(n => n.textContent); const cards = Array.from(document.querySelectorAll('.home-grid .home-card')).map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }); const earlier = Array.from(document.querySelectorAll('.home-list-row .hl-title')).map(n => n.textContent); const stripes = [...document.querySelectorAll('.th-row, .home-card')].filter(n => getComputedStyle(n, '::before').content !== 'none').length; return { kpis, cards, earlier, stripes }; })()")
             assert home_geom["kpis"] == ["3", "0", "0", "0", "2"], home_geom
             assert value("Array.from(document.querySelectorAll('.home-kpi-strip .kpi-label')).map(n => n.textContent.trim())") == ["总览", "已打开", "运行中", "待处理", "今日活跃"], "overview filter order"
+            assert value("document.querySelectorAll('.home-kpi-strip .kpi-dot').length === 0"), "overview filters have no leading dots"
             assert len(home_geom["cards"]) == 2 and abs(home_geom["cards"][0][0] - home_geom["cards"][1][0]) <= 2 and abs(home_geom["cards"][0][1] - home_geom["cards"][1][1]) <= 2, home_geom
             assert home_geom["earlier"] == ["整理周报"], home_geom
             assert home_geom["stripes"] == 0, ("no left accent stripes on rows/cards", home_geom)

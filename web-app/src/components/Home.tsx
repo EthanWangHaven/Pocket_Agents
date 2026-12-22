@@ -765,7 +765,6 @@ export function Home({
                     onClick={() => toggleView(item.view)}
                   >
                     <span class="kpi-label">
-                      {item.count > 0 && item.tone && <span class="kpi-dot" aria-hidden="true" />}
                       {item.label}
                     </span>
                     <strong class="kpi-val">{item.count}</strong>
