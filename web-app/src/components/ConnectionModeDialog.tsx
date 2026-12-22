@@ -3,7 +3,7 @@ import type { DeviceInfo } from '../runtime/types';
 import { postDesktopMessage } from '../runtime/api';
 import { Dialog } from './Dialog';
 
-type PreferredMode = 'tunnel' | 'own';
+type PreferredMode = 'lan' | 'tunnel' | 'own';
 type ComputerNetwork = 'lan' | 'public';
 type PhoneNetwork = 'lan' | 'public';
 
@@ -24,6 +24,12 @@ const ROUTE_NAMES: Record<string, string> = {
 };
 
 const MODES: Array<{ id: PreferredMode; title: string; tag: string; desc: string }> = [
+  {
+    id: 'lan',
+    title: '局域网直连',
+    tag: '同一网络',
+    desc: '手机和电脑在同一个 Wi-Fi / 内网时直接连接，不经过中转服务器。',
+  },
   {
     id: 'tunnel',
     title: '公网隧道',
@@ -56,10 +62,17 @@ function saveStored(key: string, value: string) {
 }
 
 function initialMode(device: DeviceInfo | null): PreferredMode {
-  const saved = readStored<PreferredMode>(MODE_KEY, ['tunnel', 'own'], 'tunnel');
-  if (saved === 'own') return 'own';
-  const routes = device?.routes || [];
-  return routes.some((r) => r.kind === 'own' || r.kind === 'public') ? 'own' : 'tunnel';
+  try {
+    const saved = localStorage.getItem(MODE_KEY);
+    if (saved === 'lan' || saved === 'tunnel' || saved === 'own') return saved;
+  } catch {
+    // fall back to the wired route below
+  }
+  const kinds = new Set((device?.routes || []).map((r) => r.kind));
+  if (kinds.has('tunnel')) return 'tunnel';
+  if (kinds.has('own') || kinds.has('public')) return 'own';
+  if (kinds.has('lan') || kinds.has('tailscale')) return 'lan';
+  return 'tunnel';
 }
 
 function initialScenario(): { computer: ComputerNetwork; phone: PhoneNetwork } {
@@ -72,6 +85,11 @@ export function ConnectionModeDialog({ device, onToast, onClose }: Props) {
   const [mode, setMode] = useState<PreferredMode>(() => initialMode(device));
   const [scenario, setScenario] = useState(initialScenario);
   const canControl = typeof (window as any).chrome?.webview?.postMessage === 'function';
+  const chooseScenario = (next: { computer: ComputerNetwork; phone: PhoneNetwork }) => {
+    setScenario(next);
+    if (next.computer === 'lan' && next.phone === 'lan') setMode('lan');
+    else if (next.phone === 'public') setMode((current) => current === 'lan' ? 'tunnel' : current);
+  };
 
   const advice = useMemo(() => {
     if (scenario.computer === 'lan' && scenario.phone === 'lan') {
@@ -118,7 +136,9 @@ export function ConnectionModeDialog({ device, onToast, onClose }: Props) {
       return;
     }
     postDesktopMessage(`connect-mode:${mode}`);
-    onToast?.(mode === 'tunnel' ? '已切到公网隧道，正在重新连接…' : '已切到自建中转入口，请在电脑端添加或选择中转');
+    if (mode === 'lan') onToast?.('已切到局域网直连，正在重新连接…');
+    else if (mode === 'tunnel') onToast?.('已切到公网隧道，正在重新连接…');
+    else onToast?.('已切到自建中转，请在电脑端添加或选择中转');
     onClose();
   };
 
@@ -134,7 +154,7 @@ export function ConnectionModeDialog({ device, onToast, onClose }: Props) {
           <span class="conn-foot-hint">只会在电脑端切换连接方式，不会改动手机设置。</span>
           <span class="grow" />
           <button type="button" class="btn quiet" onClick={onClose}>取消</button>
-          <button type="button" class="btn primary" onClick={apply}>{mode === 'tunnel' ? '应用公网隧道' : '应用自建中转'}</button>
+          <button type="button" class="btn primary" onClick={apply}>{mode === 'lan' ? '应用局域网直连' : mode === 'tunnel' ? '应用公网隧道' : '应用自建中转'}</button>
         </>
       }
     >
@@ -152,15 +172,15 @@ export function ConnectionModeDialog({ device, onToast, onClose }: Props) {
           <div class="conn-scenario-row">
             <span class="conn-scenario-label">电脑</span>
             <div class="seg" role="group" aria-label="电脑所在网络">
-              <button type="button" class={scenario.computer === 'lan' ? 'on' : ''} aria-pressed={scenario.computer === 'lan'} onClick={() => setScenario((s) => ({ ...s, computer: 'lan' }))}>局域网 / 内网</button>
-              <button type="button" class={scenario.computer === 'public' ? 'on' : ''} aria-pressed={scenario.computer === 'public'} onClick={() => setScenario((s) => ({ ...s, computer: 'public' }))}>公网</button>
+              <button type="button" class={scenario.computer === 'lan' ? 'on' : ''} aria-pressed={scenario.computer === 'lan'} onClick={() => chooseScenario({ ...scenario, computer: 'lan' })}>局域网 / 内网</button>
+              <button type="button" class={scenario.computer === 'public' ? 'on' : ''} aria-pressed={scenario.computer === 'public'} onClick={() => chooseScenario({ ...scenario, computer: 'public' })}>公网</button>
             </div>
           </div>
           <div class="conn-scenario-row">
             <span class="conn-scenario-label">手机</span>
             <div class="seg" role="group" aria-label="手机所在网络">
-              <button type="button" class={scenario.phone === 'lan' ? 'on' : ''} aria-pressed={scenario.phone === 'lan'} onClick={() => setScenario((s) => ({ ...s, phone: 'lan' }))}>同一个局域网</button>
-              <button type="button" class={scenario.phone === 'public' ? 'on' : ''} aria-pressed={scenario.phone === 'public'} onClick={() => setScenario((s) => ({ ...s, phone: 'public' }))}>外网 / 移动网络</button>
+              <button type="button" class={scenario.phone === 'lan' ? 'on' : ''} aria-pressed={scenario.phone === 'lan'} onClick={() => chooseScenario({ ...scenario, phone: 'lan' })}>同一个局域网</button>
+              <button type="button" class={scenario.phone === 'public' ? 'on' : ''} aria-pressed={scenario.phone === 'public'} onClick={() => chooseScenario({ ...scenario, phone: 'public' })}>外网 / 移动网络</button>
             </div>
           </div>
         </div>
@@ -200,10 +220,22 @@ export function ConnectionModeDialog({ device, onToast, onClose }: Props) {
 
       <section class="conn-reference">
         <div class="conn-reference-head">
-          <h3>{mode === 'tunnel' ? '公网隧道的配置参考' : '自建中转的配置参考'}</h3>
-          <span class="conn-reference-k">电脑主动连接</span>
+          <h3>{mode === 'lan' ? '局域网直连的配置参考' : mode === 'tunnel' ? '公网隧道的配置参考' : '自建中转的配置参考'}</h3>
+          <span class="conn-reference-k">{mode === 'lan' ? '同一网络内直连' : '电脑主动连接'}</span>
         </div>
-        {mode === 'tunnel' ? (
+        {mode === 'lan' ? (
+          <>
+            <div class="conn-diagram">手机 <b>—</b> 同一个 Wi-Fi / 内网 <b>—</b> 这台电脑</div>
+            <ol class="conn-steps">
+              <li>电脑端选择“局域网”并连接。</li>
+              <li>手机连接同一个 Wi-Fi / 内网，扫描电脑端二维码。</li>
+              <li>这条线路不经过公网隧道或中转服务器。</li>
+            </ol>
+            {(scenario.computer !== 'lan' || scenario.phone !== 'lan') && (
+              <p class="conn-tip is-warn">当前上方不是“同一局域网”场景。局域网直连只在这个网络里有效，手机离开后请改选公网隧道或自建中转。</p>
+            )}
+          </>
+        ) : mode === 'tunnel' ? (
           <>
             <div class="conn-diagram">手机（任意网络） <b>→</b> 临时 HTTPS 地址 <b>→</b> 这台电脑</div>
             <ol class="conn-steps">

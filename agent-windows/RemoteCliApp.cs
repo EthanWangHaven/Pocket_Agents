@@ -938,6 +938,12 @@ public sealed partial class App : Form {
     void SetConnectionModeFromConsole(string mode) {
         if (quitting) return;
         if (Held()) { Toast("正在切换连接方式，请稍候"); return; }
+        if (mode == "lan") {
+            modePick.Choose(0);
+            Go(0);
+            Reveal();
+            return;
+        }
         if (mode == "tunnel") {
             modePick.Choose(1);
             Go(0);
