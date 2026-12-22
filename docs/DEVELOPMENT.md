@@ -96,13 +96,13 @@ python tests\workbench_ui_check.py                         # 工作台默认折�
 python tests\android_update_check.py                      # App 更新器关闭安装流的顺序
 python tests\native_owner_check.py                        # 临时进程验证归属，不操作真实 Codex 会话
 python tests\claude_owners_check.py                       # 同一 Claude 对话多进程：编辑器忙碌状态、手机终端并存、进程退出和单进程回归；使用隔离记录和临时进程
-python tests\relay_check.py                               # 电脑端对自有中转的判断：密码对、密码错、地址不是中转、端口不通
+python tests\relay_check.py                               # 电脑端对自建中转的判断：密码对、密码错、地址不是中转、端口不通
 python tests\in_use_check.py                              # 把手机消息送进闲置对话：交给 Claude Code 转达会话的内容，是否送达按它的工具的回答判断（只说不做的会话要重来），只唤醒对话的消息不带用户的话，交给 Codex 程序的参数原样不变；文件夹由什么在用（终端、桌面版、编辑器；按对话文件里的记载或占着它的程序判断，桌面版没开时可以不列只有它用过的）；电脑上哪些对话算“正在使用”（在执行或等确认、命令行窗口、最近十分钟用过；桌面应用占着但闲置的不算），以及找到新版本后怎么处理（手机发起的直接装，窗口里点按钮当场询问；程序自己只在“自动检查更新”打开时才检查，查到只提示、不安装）；删除对话时文件整个移走而不销毁；窗口里添加的项目由窗口改名和移除
 python tests\marks_check.py                               # 对话的置顶和隐藏标记：按工具和对话记在电脑端数据目录里，重启后仍在，文件损坏时不影响使用，数量超限时最早的让位
 python tests\inbox_check.py <chrome.exe> [输出文件夹]      # 手机首页：按“等你确认、置顶记录、正在运行、已打开、最近”分段，未加入项目的对话带文件夹名列出；按工具和运行位置筛选；搜索全部对话、终端和项目；长按（手指按住和鼠标右键）出菜单且不会误开对话；置顶、隐藏、在项目里找回；未加入项目的对话直接在手机上接过来（终端开在它原来的文件夹里，不建项目），以及把文件夹加为项目；电脑上开着的对话点开是对话窗口（没有选项和说明文字，发的话显示在窗口里，闲置的 Claude Code 对话先唤醒再由它的钩子交给它）；添加项目时列出有对话的文件夹、标注由什么在用并可搜索；长按项目改名和移除，长按历史对话删除（Claude Code 的移走，Codex 的归档）。带输出文件夹时顺带生成说明里的 look.png。真实的中转和电脑端，工具的对话用 tests\made_up.py 编造，不读取也不启动本机真实的工具
 python tests\offered_check.py [输出文件夹]                # 电脑端窗口“项目”页的“终端项目”“应用项目”：列出有对话但还不是项目的文件夹（按终端、桌面版、编辑器归类，较早版本 Codex 写的对话文件也能认出），以及全部添加；对话是编造的，窗口在屏幕外。先运行 tools\package_windows.py
 python tests\side_status_check.py                         # 电脑端窗口左下角：手机访问状态下面列出已连接的工具（Claude Code、Codex），只列状态良好的；工具的配置用临时文件夹代替，并核对本机真实配置没有变化；先运行 tools\package_windows.py
-python tests\own_mode_check.py                            # “我的中转”页签：点开不断线，检查不通过不切换也不保存并说明原因，通过才保存并切换，之后记得它；先运行 tools\package_windows.py
+python tests\own_mode_check.py                            # “自建中转”页签：点开不断线，检查不通过不切换也不保存并说明原因，通过才保存并切换，之后记得它；先运行 tools\package_windows.py
 python tests\public_mode_check.py                         # “公共中转”页签：不用配置就列出，选中后自动申请自己的空间，不显示地址和密码；空间被清理后重新申请；电脑端在空间里开终端，别的空间看不到
 python tests\work_check.py                                # 工作统计、定时提问和接力：用编造的 Claude Code 与 Codex 记录逐项核对提问数、工作时长、首次响应和 token，按工具、项目、时段的汇总；定时提问的三种重复方式、到期只问一次、重启后仍在；接力按次数触发
 python tests\tabs_ui_check.py <chrome.exe> <输出文件夹>     # 手机页面底部的四个栏目：各显示自己的内容，320、390、430 三种宽度下没有内容被底栏挡住；在“协作”里添加、修改、删除接力和定时提问，交接对话，同时提问；“我的”里的统计切换时间范围和指标；较早版本的电脑端给出说明。真实页面和真实中转，电脑由 tools\readme_pictures.py 里的替身扮演

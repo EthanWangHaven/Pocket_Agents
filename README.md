@@ -52,14 +52,16 @@ Pocket Agents 由电脑端程序（Windows 或 Linux）和手机 App（Android �
 <details>
 <summary><b>四种连接方式怎么选</b></summary>
 <br>
-<p align="center"><img src="docs/images/connections.png" alt="四种连接方式：局域网、公网隧道、公共中转、我的中转" width="92%"></p>
+<p align="center"><img src="docs/images/connections.png" alt="四种连接方式：局域网、公网隧道、公共中转、自建中转" width="92%"></p>
 
 | 场景 | 选择 | 说明 |
 | --- | --- | --- |
 | 手机和电脑在同一个可信网络 | 局域网 | 延迟最低；首次运行按提示允许 Windows 防火墙访问 |
 | 在外面用，没有服务器 | 公网隧道 | 下载隧道程序后得到临时 HTTPS 地址，无需注册账号 |
-| 想要固定地址 | 我的中转 | [部署中转](docs/SELF_HOSTING.md)后添加；也可以配合 Tailscale 使用 |
+| 想要固定地址 | 自建中转 | [部署中转](docs/SELF_HOSTING.md)后添加；也可以配合 Tailscale 使用 |
 | 想给别人共用 | 公共中转 | 自行部署公共中转并维护 `public-relays.json`；默认清单为空 |
+
+电脑总控台左侧栏顶部有“连接模式”入口：可选择“公网隧道”或“自建中转”，再按电脑和手机的网络位置查看推荐与配置参考；应用后会打开电脑端对应的连接页。
 
 </details>
 

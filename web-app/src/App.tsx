@@ -23,6 +23,7 @@ import { toolBadgeStyle, toolMeta, type DeviceInfo, type FilePreviewTarget, type
 import type { DiffTarget } from './components/ChangesPanel';
 import { BoardView } from './components/BoardView';
 import { CommandPalette } from './components/CommandPalette';
+import { ConnectionModeDialog } from './components/ConnectionModeDialog';
 import { ContextMenu, SEP, type MenuItem, type MenuState } from './components/ContextMenu';
 import { Dialog } from './components/Dialog';
 import { DiffView } from './components/DiffView';
@@ -98,6 +99,7 @@ export function App() {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [handoff, setHandoff] = useState('');
   const [settings, setSettings] = useState(false);
+  const [connectionModeOpen, setConnectionModeOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [adding, setAdding] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -1156,6 +1158,8 @@ export function App() {
           onSeenAll={() => markSeen([...model.done, ...model.urgent.filter((t) => t.needs === 'failed')])}
           onSettings={() => setSettings(true)}
           onHome={goHome}
+          connectionModeLabel={connectionModeLabel(device)}
+          onOpenConnectionMode={() => setConnectionModeOpen(true)}
           onOpenBoard={openBoard}
           onOpenTeams={openTeamsHome}
           onOpenAutomations={openAutomationsHome}
@@ -1369,6 +1373,7 @@ export function App() {
         />
       )}
       {settings && <SettingsDialog device={device} skin={skin} onSkin={setSkin} onToast={say} onClose={() => setSettings(false)} />}
+      {connectionModeOpen && <ConnectionModeDialog device={device} onToast={say} onClose={() => setConnectionModeOpen(false)} />}
       {palette && (
         <CommandPalette
           model={model}
@@ -1407,6 +1412,7 @@ export function App() {
             { label: '项目终端', keys: 'Ctrl+J', run: () => setTermOpen((v) => !v) },
             { label: '变更与文件', keys: 'Ctrl+B', run: toggleInspector },
             { label: '添加项目文件夹', run: addProject },
+            { label: '连接模式与配置参考', run: () => setConnectionModeOpen(true) },
             { label: '设置', run: () => setSettings(true) },
           ]}
         />
@@ -1525,6 +1531,16 @@ function paintSkin(name: string) {
     return;
   }
   document.documentElement.dataset.skin = chosen === 'auto' ? 'paper' : chosen;
+}
+
+function connectionModeLabel(device: DeviceInfo | null): string {
+  const kinds = new Set((device?.routes || []).map((route) => route.kind));
+  if (kinds.has('tunnel')) return '公网隧道';
+  if (kinds.has('own')) return '自建中转';
+  if (kinds.has('public')) return '公共中转';
+  if (kinds.has('tailscale')) return 'Tailscale 直连';
+  if (kinds.has('lan')) return '局域网直连';
+  return '未配置';
 }
 
 function routeName(device: DeviceInfo | null): string {

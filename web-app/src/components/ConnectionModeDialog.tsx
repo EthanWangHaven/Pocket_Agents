@@ -1,0 +1,249 @@
+﻿import { useMemo, useState } from 'preact/hooks';
+import type { DeviceInfo } from '../runtime/types';
+import { postDesktopMessage } from '../runtime/api';
+import { Dialog } from './Dialog';
+
+type PreferredMode = 'tunnel' | 'own';
+type ComputerNetwork = 'lan' | 'public';
+type PhoneNetwork = 'lan' | 'public';
+
+interface Props {
+  device: DeviceInfo | null;
+  onToast?: (text: string, bad?: boolean) => void;
+  onClose: () => void;
+}
+
+const MODE_KEY = 'rcli-connect-mode-v1';
+const SCENARIO_KEY = 'rcli-connect-scenario-v1';
+const ROUTE_NAMES: Record<string, string> = {
+  lan: '局域网',
+  tailscale: 'Tailscale',
+  tunnel: '公网隧道',
+  own: '自建中转',
+  public: '公共中转',
+};
+
+const MODES: Array<{ id: PreferredMode; title: string; tag: string; desc: string }> = [
+  {
+    id: 'tunnel',
+    title: '公网隧道',
+    tag: '无需服务器',
+    desc: '电脑主动连到 Cloudflare，手机从外面扫码。适合先跑起来；电脑或程序重启后地址会变化。',
+  },
+  {
+    id: 'own',
+    title: '自建中转',
+    tag: '固定地址',
+    desc: '在 VPS 或自己的 Linux 服务器上运行 relay，地址固定。需要 HTTPS 和访问密码。',
+  },
+];
+
+function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const value = localStorage.getItem(key);
+    return value && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveStored(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // The preference is only needed for this page when storage is unavailable.
+  }
+}
+
+function initialMode(device: DeviceInfo | null): PreferredMode {
+  const saved = readStored<PreferredMode>(MODE_KEY, ['tunnel', 'own'], 'tunnel');
+  if (saved === 'own') return 'own';
+  const routes = device?.routes || [];
+  return routes.some((r) => r.kind === 'own' || r.kind === 'public') ? 'own' : 'tunnel';
+}
+
+function initialScenario(): { computer: ComputerNetwork; phone: PhoneNetwork } {
+  const saved = readStored<string>(SCENARIO_KEY, ['lan-public', 'lan-lan', 'public-public', 'public-lan'], 'lan-public');
+  const [computer, phone] = saved.split('-') as [ComputerNetwork, PhoneNetwork];
+  return { computer, phone };
+}
+
+export function ConnectionModeDialog({ device, onToast, onClose }: Props) {
+  const [mode, setMode] = useState<PreferredMode>(() => initialMode(device));
+  const [scenario, setScenario] = useState(initialScenario);
+  const canControl = typeof (window as any).chrome?.webview?.postMessage === 'function';
+
+  const advice = useMemo(() => {
+    if (scenario.computer === 'lan' && scenario.phone === 'lan') {
+      return {
+        tone: 'good',
+        badge: '最快',
+        title: '局域网直连',
+        body: '电脑和手机在同一个可信网络里时，直接走局域网，不经过公网，也不需要额外服务器。',
+        steps: ['电脑端选择“局域网”并连接', '手机连接同一个 Wi-Fi / 内网', '重新扫描电脑端二维码'],
+      };
+    }
+    if (scenario.computer === 'lan' && scenario.phone === 'public') {
+      return {
+        tone: 'warn',
+        badge: '最常用',
+        title: '公网隧道，或自建中转',
+        body: '电脑在校园网/公司内网，手机在外面。电脑没有公网入口，所以需要电脑主动向外建立连接。',
+        steps: ['临时使用：选“公网隧道”，手机扫码', '固定地址：在 VPS 配好 relay，再选“自建中转”'],
+      };
+    }
+    if (scenario.computer === 'public' && scenario.phone === 'lan') {
+      return {
+        tone: 'neutral',
+        badge: '看出口',
+        title: '局域网 / 自建中转',
+        body: '手机在局域网内时可先试局域网；手机离开后，选公网隧道或固定地址的自建中转。',
+        steps: ['手机在同一内网：使用“局域网”', '手机离开内网后：配“自建中转”或临时开“公网隧道”'],
+      };
+    }
+    return {
+      tone: 'neutral',
+      badge: '固定优先',
+      title: '自建中转',
+      body: '电脑和手机都不在同一个局域网时，优先让一台有公网入口的服务器跑 relay；只想临时使用可以选公网隧道。',
+      steps: ['在 VPS / 自己的 Linux 服务器上运行 relay 并配置 HTTPS', '电脑端“自建中转”填写地址和密码', '手机扫码连接'],
+    };
+  }, [scenario]);
+
+  const apply = () => {
+    saveStored(MODE_KEY, mode);
+    saveStored(SCENARIO_KEY, `${scenario.computer}-${scenario.phone}`);
+    if (!canControl) {
+      onToast?.('请在电脑端总控台里应用连接模式', true);
+      return;
+    }
+    postDesktopMessage(`connect-mode:${mode}`);
+    onToast?.(mode === 'tunnel' ? '已切到公网隧道，正在重新连接…' : '已切到自建中转入口，请在电脑端添加或选择中转');
+    onClose();
+  };
+
+  const routes = (device?.routes || []).slice(0, 3);
+
+  return (
+    <Dialog
+      title="连接模式"
+      wide
+      onClose={onClose}
+      foot={
+        <>
+          <span class="conn-foot-hint">只会在电脑端切换连接方式，不会改动手机设置。</span>
+          <span class="grow" />
+          <button type="button" class="btn quiet" onClick={onClose}>取消</button>
+          <button type="button" class="btn primary" onClick={apply}>{mode === 'tunnel' ? '应用公网隧道' : '应用自建中转'}</button>
+        </>
+      }
+    >
+      <section class="conn-intro">
+        <div>
+          <strong>先选现在的情况，再看推荐配置</strong>
+          <p>你后面大概率是：电脑留在学校，手机带出校园网。先选“电脑在局域网 + 手机在公网”，再按下面的参考配置。</p>
+        </div>
+        <span class="conn-safe">电脑端切换</span>
+      </section>
+
+      <section class="set-sec">
+        <h3>手机和电脑在哪</h3>
+        <div class="conn-scenario-grid">
+          <div class="conn-scenario-row">
+            <span class="conn-scenario-label">电脑</span>
+            <div class="seg" role="group" aria-label="电脑所在网络">
+              <button type="button" class={scenario.computer === 'lan' ? 'on' : ''} aria-pressed={scenario.computer === 'lan'} onClick={() => setScenario((s) => ({ ...s, computer: 'lan' }))}>局域网 / 内网</button>
+              <button type="button" class={scenario.computer === 'public' ? 'on' : ''} aria-pressed={scenario.computer === 'public'} onClick={() => setScenario((s) => ({ ...s, computer: 'public' }))}>公网</button>
+            </div>
+          </div>
+          <div class="conn-scenario-row">
+            <span class="conn-scenario-label">手机</span>
+            <div class="seg" role="group" aria-label="手机所在网络">
+              <button type="button" class={scenario.phone === 'lan' ? 'on' : ''} aria-pressed={scenario.phone === 'lan'} onClick={() => setScenario((s) => ({ ...s, phone: 'lan' }))}>同一个局域网</button>
+              <button type="button" class={scenario.phone === 'public' ? 'on' : ''} aria-pressed={scenario.phone === 'public'} onClick={() => setScenario((s) => ({ ...s, phone: 'public' }))}>外网 / 移动网络</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class={`conn-advice is-${advice.tone}`} aria-live="polite">
+        <div class="conn-advice-head">
+          <span class="conn-advice-badge">{advice.badge}</span>
+          <h3>{advice.title}</h3>
+        </div>
+        <p>{advice.body}</p>
+        <ol class="conn-steps">
+          {advice.steps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      </section>
+
+      <section class="set-sec">
+        <h3>选择连接模式</h3>
+        <div class="conn-mode-grid">
+          {MODES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              class={`conn-mode-card${mode === item.id ? ' on' : ''}`}
+              aria-pressed={mode === item.id}
+              onClick={() => setMode(item.id)}
+            >
+              <span class="conn-mode-top">
+                <strong>{item.title}</strong>
+                <span class="chip soft">{item.tag}</span>
+              </span>
+              <span class="conn-mode-desc">{item.desc}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section class="conn-reference">
+        <div class="conn-reference-head">
+          <h3>{mode === 'tunnel' ? '公网隧道的配置参考' : '自建中转的配置参考'}</h3>
+          <span class="conn-reference-k">电脑主动连接</span>
+        </div>
+        {mode === 'tunnel' ? (
+          <>
+            <div class="conn-diagram">手机（任意网络） <b>→</b> 临时 HTTPS 地址 <b>→</b> 这台电脑</div>
+            <ol class="conn-steps">
+              <li>电脑端打开 Pocket Agents，进入“连接”页，选择“公网隧道”。</li>
+              <li>第一次点击“下载隧道程序”，等待生成 <code>https://….trycloudflare.com</code> 地址。</li>
+              <li>手机 Pocket Agents 扫描电脑端二维码；手机切到 4G/5G 测试一次。</li>
+              <li>电脑保持开机、不要睡眠；电脑或程序重启后地址变化，需要重新扫码。</li>
+            </ol>
+            <p class="conn-tip">适合先验证和临时使用。公司电脑使用前请确认公司允许 Cloudflare Tunnel。</p>
+          </>
+        ) : (
+          <>
+            <div class="conn-diagram">手机（任意网络） <b>→</b> HTTPS relay <b>←</b> 这台电脑</div>
+            <pre class="conn-code">{`# 在 VPS / 自己的 Linux 服务器上
+sudo bash relay/install.sh
+# 配好 HTTPS 后，在电脑端“自建中转”填写：
+https://relay.example.com`}</pre>
+            <ol class="conn-steps">
+              <li>准备一台有公网入口的服务器；延迟低、长期开机最好。</li>
+              <li>服务器安装 relay，并用 Caddy / Nginx 提供 HTTPS。</li>
+              <li>电脑端“自建中转”添加地址和访问密码，然后手机扫码。</li>
+            </ol>
+            <p class="conn-tip">这是固定地址方案。一个普通私有 relay 默认对应一台电脑；多台电脑可用 --public --key 或分开部署。</p>
+          </>
+        )}
+      </section>
+
+      {routes.length > 0 && (
+        <section class="conn-current">
+          <h3>电脑端当前上报的线路</h3>
+          <div class="routes">
+            {routes.map((route) => (
+              <div key={route.url} class="route">
+                <span class="chip soft">{ROUTE_NAMES[route.kind] || route.kind}</span>
+                <code title={route.url}>{route.url}</code>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </Dialog>
+  );
+}

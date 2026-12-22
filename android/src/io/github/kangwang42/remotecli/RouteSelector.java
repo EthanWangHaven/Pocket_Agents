@@ -111,7 +111,7 @@ final class RouteSelector {
         if ("tailscale".equals(kind)) return "Tailscale";
         if ("tunnel".equals(kind)) return "公网隧道";
         if ("public".equals(kind)) return "公共中转";
-        if ("own".equals(kind)) return "自有中转";
+        if ("own".equals(kind)) return "自建中转";
         return "直连";
     }
 

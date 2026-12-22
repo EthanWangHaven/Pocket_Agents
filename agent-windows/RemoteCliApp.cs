@@ -409,7 +409,7 @@ public sealed partial class App : Form {
                     if (secret != password) WritePassword(secret);
                 } else {
                     server = Relays.Clean(Convert.ToString(config["OwnServer"]), true);
-                    if (server.Length == 0) { SyncAgentLinks(); Say("尚未选择中转，请在“我的中转”中选择或添加", true); return; }
+                    if (server.Length == 0) { SyncAgentLinks(); Say("尚未选择中转，请在“自建中转”中选择或添加", true); return; }
                 }
                 Keep("Server", server);
                 SyncAgentLinks(server, password);
@@ -651,7 +651,7 @@ public sealed partial class App : Form {
             };
             menu.Items.Add(add);
             if (kind.Count > 0) {
-                var remove = new ToolStripMenuItem("移除我的中转");
+                var remove = new ToolStripMenuItem("移除自建中转");
                 var inner = (ToolStripDropDownMenu)remove.DropDown;
                 inner.Renderer = menu.Renderer; inner.ShowImageMargin = false; inner.BackColor = Theme.Panel; inner.ForeColor = Theme.Ink; inner.Font = menu.Font;
                 foreach (Relay each in kind) {
@@ -722,7 +722,7 @@ public sealed partial class App : Form {
         modeAbout.Text = tab == 0 ? "需手机与电脑能够互通。校园网可能隔离设备，代理和防火墙也可能影响；连接失败可点“连接诊断”。"
             : tab == 1 ? "不需要服务器和账号，手机在任何网络都能连。更新程序后地址不变；退出程序或重启电脑后地址会变，手机需要重新扫码。"
             : relayNote.Length > 0 ? relayNote
-            : tab == 2 ? (relay == null ? "暂时没有可用的公共中转。可以使用公网隧道，或在“我的中转”中添加自己的中转。"
+            : tab == 2 ? (relay == null ? "暂时没有可用的公共中转。可以使用公网隧道，或在“自建中转”中添加自己的中转。"
                 : inUse ? "正在使用公共中转，地址固定。终端内容经由该中转服务器传输；如有顾虑，请使用自己的中转。"
                 : "无需配置，地址固定。在下方选一条线路后点“连接”；连接成功之前，当前连接方式保持不变。")
             : relay == null ? "尚未添加中转。可在下方添加自己服务器上的中转，部署方法见文档“自己部署中转”。"
@@ -916,6 +916,7 @@ public sealed partial class App : Form {
                 () => CheckForUpdate(true),
                 PickFolderFromConsole,
                 () => ToolInstaller.Show(desktopConsole != null && !desktopConsole.IsDisposed ? (Form)desktopConsole : (Form)this, dataDir),
+                SetConnectionModeFromConsole,
                 SyncSkinFromConsole,
                 SaveConsoleBounds);
         }
@@ -931,6 +932,25 @@ public sealed partial class App : Form {
                 AddProject(dialog.SelectedPath, true);
                 if (desktopConsole != null && !desktopConsole.IsDisposed) desktopConsole.NotifyRefresh();
             }
+        }
+    }
+    // The desktop console's sidebar asks the classic window to switch to the tunnel or open the self-hosted relay tab.
+    void SetConnectionModeFromConsole(string mode) {
+        if (quitting) return;
+        if (Held()) { Toast("正在切换连接方式，请稍候"); return; }
+        if (mode == "tunnel") {
+            modePick.Choose(1);
+            Go(0);
+            Reveal();
+            return;
+        }
+        if (mode == "own") {
+            modePick.Choose(3);
+            Look(false);
+            shown = null;
+            ShowMode();
+            Go(0);
+            Reveal();
         }
     }
     void SyncSkinFromConsole(string skinName) {
@@ -1074,7 +1094,7 @@ public sealed partial class App : Form {
 
         var way = Place(connect, new Card(), 296, 122, 384, 318);
         Note(way, "连接方式", 20, 16, 200, 18, Theme.Muted, 8.5f, true);
-        Place(way, modePick, 20, 40, 344, 36); modePick.Items = new[] { "局域网", "公网隧道", "公共中转", "我的中转" };
+        Place(way, modePick, 20, 40, 344, 36); modePick.Items = new[] { "局域网", "公网隧道", "公共中转", "自建中转" };
         Place(way, modeAbout, 20, 84, 344, 38); modeAbout.BackColor = Theme.Panel; modeAbout.ForeColor = Theme.Muted; modeAbout.Font = Theme.Text(8.5f);
         tunnelButton = Action(way, "", "", ButtonKind.Normal, 20, 126, 230, 32, DownloadTunnel);
         Place(way, relayPick, 20, 126, 250, 32); relayPick.Opening += (s, e) => ListRelays();

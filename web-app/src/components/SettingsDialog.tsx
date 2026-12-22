@@ -34,7 +34,7 @@ function windowName(name: string): string {
   return name;
 }
 
-const ROUTE: Record<string, string> = { lan: '局域网', tailscale: 'Tailscale', tunnel: '公网隧道', own: '自有中转', public: '公共中转' };
+const ROUTE: Record<string, string> = { lan: '局域网', tailscale: 'Tailscale', tunnel: '公网隧道', own: '自建中转', public: '公共中转' };
 
 export function SettingsDialog({ device, skin, onSkin, onToast, onClose }: Props) {
   const [routes, setRoutes] = useState<RouteEntry[]>(device?.routes || []);

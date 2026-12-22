@@ -70,6 +70,7 @@ internal sealed class DesktopConsole : Form {
     readonly Action checkUpdate;
     readonly Action pickFolder;
     readonly Action openInstaller;
+    readonly Action<string> onConnectionMode;
     readonly Action<string> onSkinChanged;
     readonly Action<Rectangle, FormWindowState> saveBounds;
     readonly Label loadingLabel;
@@ -104,6 +105,7 @@ internal sealed class DesktopConsole : Form {
         Action onCheckUpdate,
         Action onPickFolder,
         Action onOpenInstaller,
+        Action<string> onConnectionMode,
         Action<string> onSkin,
         Action<Rectangle, FormWindowState> onSaveBounds) {
         userDataDir = Path.Combine(dataDir, "webview2");
@@ -112,6 +114,7 @@ internal sealed class DesktopConsole : Form {
         checkUpdate = onCheckUpdate ?? (() => { });
         pickFolder = onPickFolder ?? (() => { });
         openInstaller = onOpenInstaller ?? (() => { });
+        this.onConnectionMode = onConnectionMode ?? (_ => { });
         onSkinChanged = onSkin;
         saveBounds = onSaveBounds;
 
@@ -529,7 +532,10 @@ internal sealed class DesktopConsole : Form {
                     else if (msg == "check-update") BeginInvoke(new Action(checkUpdate));
                     else if (msg == "pick-folder") BeginInvoke(new Action(pickFolder));
                     else if (msg == "open-installer") BeginInvoke(new Action(openInstaller));
-                    else if (msg.StartsWith("skin:", StringComparison.Ordinal) && onSkinChanged != null) {
+                    else if (msg.StartsWith("connect-mode:", StringComparison.Ordinal)) {
+                        string mode = msg.Substring("connect-mode:".Length).Trim();
+                        BeginInvoke(new Action(() => onConnectionMode(mode)));
+                    } else if (msg.StartsWith("skin:", StringComparison.Ordinal) && onSkinChanged != null) {
                         string skin = msg.Substring(5).Trim();
                         BeginInvoke(new Action(() => onSkinChanged(skin)));
                     }

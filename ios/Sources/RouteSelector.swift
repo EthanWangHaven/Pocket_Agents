@@ -50,7 +50,7 @@ struct RouteEntry: Codable, Hashable {
         case "lan": return "局域网直连"
         case "tailscale": return "Tailscale"
         case "tunnel": return "公网隧道"
-        case "own": return "自有中转"
+        case "own": return "自建中转"
         case "public": return "公共中转"
         default: return "中转连接"
         }

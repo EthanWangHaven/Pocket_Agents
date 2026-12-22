@@ -61,6 +61,8 @@ interface Props {
   onSeenAll: () => void;
   onSettings: () => void;
   onHome: () => void;
+  connectionModeLabel: string;
+  onOpenConnectionMode: () => void;
   onOpenBoard: () => void;
   onOpenTeams: () => void;
   onOpenAutomations: () => void;
@@ -649,6 +651,20 @@ export function Sidebar(p: Props) {
           )}
         </div>
 
+        <button
+          type="button"
+          class="side-connect-mode"
+          onClick={p.onOpenConnectionMode}
+          title="查看连接模式、网络位置和配置参考"
+        >
+          <span class="side-connect-icon" aria-hidden="true"><ModeIcon /></span>
+          <span class="side-connect-copy">
+            <strong>连接模式</strong>
+            <small>{p.connectionModeLabel || '公网隧道 / 自建中转'}</small>
+          </span>
+          <span class="side-connect-chev" aria-hidden="true">›</span>
+        </button>
+
         <nav class="side-nav" aria-label="工作区导航">
           <button
             type="button"
@@ -1132,6 +1148,11 @@ const SearchIcon = () => (
   <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
     <circle cx="8.8" cy="8.8" r="5" fill="none" stroke="currentColor" stroke-width="1.6" />
     <path d="m12.8 12.8 3.6 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+  </svg>
+);
+const ModeIcon = () => (
+  <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+    <path d="M4 6.5h10M11 3.5l3 3-3 3M16 13.5H6M9 10.5l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
   </svg>
 );
 const HomeIcon = () => (
