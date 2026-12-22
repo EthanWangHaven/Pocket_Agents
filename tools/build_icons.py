@@ -30,8 +30,11 @@ DOT_RADIUS = 47.0
 TOP_CUT = 205.0
 
 # Android adaptive icon: fit the 680-unit face inside the 66dp safe circle.
+# Keep the central mark 15% smaller than the old 56dp span so it breathes like
+# the desktop/iOS brand tile without changing the white background.
 SAFE_SPAN = 56.0
-ANDROID_SCALE = SAFE_SPAN / (2.0 * RADIUS)
+ANDROID_MARK_SCALE = 0.85
+ANDROID_SCALE = SAFE_SPAN / (2.0 * RADIUS) * ANDROID_MARK_SCALE
 ANDROID_TX = 54.0 - CENTER_X * ANDROID_SCALE
 ANDROID_TY = 54.0 - CENTER_Y * ANDROID_SCALE
 
