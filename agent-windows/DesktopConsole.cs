@@ -121,7 +121,7 @@ internal sealed class DesktopConsole : Form {
         Text = "Pocket Agents";
         AutoScaleMode = AutoScaleMode.None;
         Font = Theme.Text();
-        BackColor = Theme.Bg;
+        BackColor = Theme.Caption;
         ForeColor = Theme.Ink;
         Theme.ApplyIcon(this);
 
@@ -154,7 +154,7 @@ internal sealed class DesktopConsole : Form {
             Text = "正在启动 Pocket Agents 总控台…",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleCenter,
-            BackColor = Theme.Bg,
+            BackColor = Theme.Caption,
             ForeColor = Theme.Muted,
             Font = Theme.Text(11f)
         };
@@ -203,7 +203,7 @@ internal sealed class DesktopConsole : Form {
         webView = new WebView2 {
             Dock = DockStyle.Fill,
             Visible = false,
-            DefaultBackgroundColor = Theme.Bg
+            DefaultBackgroundColor = Theme.Caption
         };
         Controls.Add(webView);
     }
@@ -377,10 +377,10 @@ internal sealed class DesktopConsole : Form {
     }
 
     internal void ApplyTheme() {
-        BackColor = Theme.Bg;
+        BackColor = Theme.Caption;
         ForeColor = Theme.Ink;
-        if (loadingLabel != null) { loadingLabel.BackColor = Theme.Bg; loadingLabel.ForeColor = Theme.Muted; }
-        if (webView != null) webView.DefaultBackgroundColor = Theme.Bg;
+        if (loadingLabel != null) { loadingLabel.BackColor = Theme.Caption; loadingLabel.ForeColor = Theme.Muted; }
+        if (webView != null) webView.DefaultBackgroundColor = Theme.Caption;
         if (IsHandleCreated) Theme.Title(Handle);
     }
 

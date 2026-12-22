@@ -25,7 +25,7 @@ public static class Theme {
         new[] { 0xf6eedc, 0xfffaf0, 0xede2cb, 0xb9a588, 0x37334a, 0x685e59, 0x136c70, 0xffffff, 0x326a40, 0x8a500b, 0xa63635 } };
     public static bool Pixel { get { return Skin == "pixel"; } }
     public const string Default = "paper";
-    public static Color Bg, Side, Panel, Raised, Hover, Line, Ink, Muted, Faint, Accent, AccentOver, AccentDown, OnAccent, SolidInk, SolidOver, SolidDown, OnSolid, Good, Busy, Bad;
+    public static Color Bg, Side, Panel, Raised, Hover, Line, Ink, Muted, Faint, Accent, AccentOver, AccentDown, OnAccent, SolidInk, SolidOver, SolidDown, OnSolid, Good, Busy, Bad, Caption;
     public static bool Light;
     public static string Skin = "";
     static Theme() { Use(Default); }
@@ -45,6 +45,8 @@ public static class Theme {
         SolidOver = Light ? Mix(SolidInk, Color.White, 0.12f) : Mix(SolidInk, Color.White, 0.14f);
         SolidDown = Light ? Mix(SolidInk, Color.Black, 0.12f) : Mix(SolidInk, Panel, 0.16f);
         OnSolid = Light ? Panel : Bg;
+        // The compact console's light skin uses a near-white shell; keep the native title bar in the same family.
+        Caption = Pixel ? Color.FromArgb(0xf6, 0xf6, 0xf7) : Bg;
         if (Pixel) { SolidInk = Accent; SolidOver = AccentOver; SolidDown = AccentDown; OnSolid = OnAccent; }
     }
     // Controls are given their colours when they are made. To change the skin of a window that is open, the part of
@@ -146,7 +148,13 @@ public static class Theme {
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr window, string app, string ids);
     /// A title bar that goes with the skin where Windows offers one (10 version 2004 and later); older systems keep theirs.
     public static void Title(IntPtr window) {
-        try { int dark = Light ? 0 : 1; DwmSetWindowAttribute(window, 20, ref dark, 4); int colour = Bg.R | Bg.G << 8 | Bg.B << 16; DwmSetWindowAttribute(window, 35, ref colour, 4); } catch { }
+        try {
+            int dark = Light ? 0 : 1;
+            DwmSetWindowAttribute(window, 20, ref dark, 4);
+            int colour = Caption.R | Caption.G << 8 | Caption.B << 16;
+            DwmSetWindowAttribute(window, 35, ref colour, 4);
+            DwmSetWindowAttribute(window, 34, ref colour, 4);
+        } catch { }
     }
     /// Scroll bars for a list that go with the skin.
     static readonly List<Control> scrolled = new List<Control>();
