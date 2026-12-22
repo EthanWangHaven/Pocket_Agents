@@ -91,7 +91,7 @@ final class Workbench {
     private final Runnable tick = this::refresh;
     private JSONObject seen;
     private LinearLayout attention, recent, statusPillHost;
-    private static final String[] FOCUS_KEYS = {"needs", "active", "opened"};
+    private static final String[] FOCUS_KEYS = {"opened", "active", "needs"};
     private LinearLayout monitorCard, shortcut;
     private TextView shortcutTitle, shortcutDetail;
     private LinearLayout[] metricCells;
@@ -350,7 +350,7 @@ final class Workbench {
             monitorCard = kit.cardBox(18);
             monitorCard.setPadding(kit.dp(5), kit.dp(5), kit.dp(5), kit.dp(5));
             LinearLayout monitor = kit.row();
-            String[] labels = {"待处理", "运行中", "已打开"};
+            String[] labels = {"已打开", "运行中", "待处理"};
             metrics = new TextView[labels.length];
             metricCells = new LinearLayout[labels.length];
             metricLabels = new TextView[labels.length];
@@ -915,12 +915,12 @@ final class Workbench {
     private void drawMonitor(AggregateSessions.Board board) {
         monitorCard.setVisibility(board.searched ? View.GONE : View.VISIBLE);
         if (board.searched) return;
-        int[] counts = {board.pendingCount(), board.active.size(), board.opened.size()};
+        int[] counts = {board.opened.size(), board.active.size(), board.pendingCount()};
         for (int i = 0; i < counts.length; i++) {
             boolean picked = FOCUS_KEYS[i].equals(focusState);
             metricCells[i].setSelected(picked);
             metricLabels[i].setTextColor(picked ? kit.accentInk() : kit.MUTED);
-            metrics[i].setTextColor(picked || (i == 0 && counts[i] > 0) ? kit.accentInk() : kit.INK);
+            metrics[i].setTextColor(picked || (i == 2 && counts[i] > 0) ? kit.accentInk() : kit.INK);
             if (onlineCount == 0) metrics[i].setText("—");
             else Motion.countTo(metrics[i], counts[i]);
         }

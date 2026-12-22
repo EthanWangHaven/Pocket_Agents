@@ -49,7 +49,7 @@ final class Kit {
         return "";
     }
     /** Light fallback for unknown palette names. */
-    static final int PAPER = 0xfff2f3f7;
+    static final int PAPER = 0xfff2f2f7;
     private final Activity activity;
     private boolean pixel;
     private Bitmap stationCat;
@@ -71,7 +71,9 @@ final class Kit {
         BUSY_SOFT = 0xff000000 | skin[16]; BUSY_INK = 0xff000000 | skin[17]; BUSY_DOT = 0xff000000 | skin[18];
         GOOD_SOFT = 0xff000000 | skin[19]; GOOD_INK = 0xff000000 | skin[20]; GOOD_DOT = 0xff000000 | skin[21];
         BAD_SOFT = 0xff000000 | skin[22];
-        pixel = "pixel".equals(name(BG));
+        // The Pocket Agents light palette is the calm iOS-style surface, not the old retro bevel skin.
+        // Keep the pixel palette name for settings compatibility while using rounded glass cards.
+        pixel = false;
     }
 
     // ---- Semantic design tokens derived directly from the active skin (no hardcoded light theme bleed)
