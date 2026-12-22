@@ -926,6 +926,9 @@ public sealed partial class App : Form {
                 SyncSkinFromConsole,
                 SaveConsoleBounds);
         }
+        // The new desktop console is the normal window. Never leave the legacy settings/project
+        // dialog visible beside it when both were created during startup.
+        if (Visible) Hide();
         desktopConsole.Show();
         if (desktopConsole.WindowState == FormWindowState.Minimized) desktopConsole.WindowState = FormWindowState.Normal;
         desktopConsole.Activate();
