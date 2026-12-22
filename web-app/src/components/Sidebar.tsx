@@ -37,7 +37,6 @@ interface Props {
   selectedKey: string;
   teamOpen: string;
   activeNav: SideNavSection;
-  autoCount: number;
   groupMode: SideGroupMode;
   selectMode: boolean;
   picked: Record<string, boolean>;
@@ -64,8 +63,6 @@ interface Props {
   connectionModeLabel: string;
   onOpenConnectionMode: () => void;
   onOpenBoard: () => void;
-  onOpenTeams: () => void;
-  onOpenAutomations: () => void;
   onPalette: () => void;
 }
 
@@ -95,17 +92,10 @@ export function Sidebar(p: Props) {
   };
 
   const features = p.device?.features || [];
-  const hasWork = features.includes('work');
-  const hasChains = features.includes('chains');
   const tools = (p.device?.tools || []).filter((t) => t !== 'shell');
   const flaggedTeamTools = tools.filter((t) => features.includes(`${t}-team`));
   const chatTools = tools.filter((t) => isChatTool(t, features));
   const canTeam = features.includes('teams') && (flaggedTeamTools.length >= 2 || chatTools.length >= 2);
-  const teamCards = p.device?.team_cards || [];
-  const activeTeamCount = useMemo(
-    () => teamCards.filter((c) => c.state === 'running' || c.confirm || c.state === 'choose').length,
-    [teamCards],
-  );
 
   const today = startOfToday(now);
   const matchesFilter = (t: Thread) => {
@@ -705,33 +695,6 @@ export function Sidebar(p: Props) {
             ) : null}
           </button>
 
-          <button
-            type="button"
-            class={`nav-item${p.activeNav === 'teams' ? ' on' : ''}`}
-            aria-current={p.activeNav === 'teams' ? 'page' : undefined}
-            onClick={p.onOpenTeams}
-          >
-            <TeamIcon />
-            <span class="nav-label">多 AI 协作</span>
-            {activeTeamCount > 0 ? (
-              <span class="nav-badge is-busy">{activeTeamCount}</span>
-            ) : teamCards.length > 0 ? (
-              <span class="nav-badge">{teamCards.length}</span>
-            ) : null}
-          </button>
-
-          {(hasWork || hasChains) && (
-            <button
-              type="button"
-              class={`nav-item${p.activeNav === 'automations' ? ' on' : ''}`}
-              aria-current={p.activeNav === 'automations' ? 'page' : undefined}
-              onClick={p.onOpenAutomations}
-            >
-              <ClockIcon />
-              <span class="nav-label">定时与接力</span>
-              {p.autoCount > 0 ? <span class="nav-badge">{p.autoCount}</span> : null}
-            </button>
-          )}
         </nav>
 
 

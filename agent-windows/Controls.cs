@@ -67,7 +67,7 @@ public static class Theme {
         SolidDown = Light ? Mix(SolidInk, Color.Black, 0.12f) : Mix(SolidInk, Panel, 0.16f);
         OnSolid = Light ? Panel : Bg;
         // The compact console's light skin uses a near-white shell; keep the native title bar in the same family.
-        Caption = (Pixel || Skin == "paper") ? Color.FromArgb(0xf6, 0xf6, 0xf7) : Bg;
+        Caption = (Pixel || Skin == "paper") ? Color.FromArgb(0xf6, 0xf6, 0xf7) : Light ? Bg : Color.FromArgb(0x1c, 0x1c, 0x1c);
     }
     // Controls are given their colours when they are made. To change the skin of a window that is open, the part of
     // the palette each control was given is noted once (under the default skin, whose colours all differ), and the

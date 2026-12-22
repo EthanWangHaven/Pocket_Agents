@@ -601,6 +601,85 @@ export function Home({
   const nextSchedule = activeSchedules.reduce((next, s) => s.next && (!next || s.next < next) ? s.next : next, 0);
   const status = (label: string, count: number) => !online ? '待同步' : errors.includes(label) ? '读取失败' : autoLoading && !count ? '读取中…' : count;
 
+  const scheduleSection = hasWork ? (
+              <section class="home-sec">
+                <div class="home-sec-head">
+                  <h2>定时提问任务</h2>
+                  <span class="sec-count">{status('定时任务', schedules.length)}</span>
+                  <button
+                    type="button"
+                    class="link-btn sec-act"
+                    disabled={!online || autoLoading}
+                    onClick={() => loadAutomations()}
+                  >
+                    {autoLoading ? '刷新中…' : '刷新'}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn primary small"
+                    disabled={!online || automatableCount === 0}
+                    onClick={() => setScheduleModal({ open: true, editing: null })}
+                  >
+                    新建定时
+                  </button>
+                </div>
+                {schedules.length > 0 ? (
+                  <PagedGrid key="schedules" className="auto-grid" items={schedules} render={scheduleCard} />
+                ) : !online || errors.includes('定时任务') || autoLoading ? null : (
+                  <div class="home-empty-card">
+                    <span>还没有定时任务，可按天、按星期、固定间隔或单次定时向对话发消息。</span>
+                    <button
+                      type="button"
+                      class="link-btn"
+                      disabled={automatableCount === 0}
+                      onClick={() => setScheduleModal({ open: true, editing: null })}
+                    >
+                      新建第一个定时任务
+                    </button>
+                  </div>
+                )}
+              </section>
+  ) : null;
+  const chainSection = hasChains ? (
+              <section class="home-sec">
+                <div class="home-sec-head">
+                  <h2>对话接力规则</h2>
+                  <span class="sec-count">{status('对话接力', chains.length)}</span>
+                  <button
+                    type="button"
+                    class="link-btn sec-act"
+                    disabled={!online || autoLoading}
+                    onClick={() => loadAutomations()}
+                  >
+                    {autoLoading ? '刷新中…' : '刷新'}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn primary small"
+                    disabled={!online || automatableCount < 2}
+                    onClick={() => setChainModal({ open: true, editing: null })}
+                  >
+                    新建接力
+                  </button>
+                </div>
+                {chains.length > 0 ? (
+                  <PagedGrid key="chains" className="auto-grid" items={chains} render={chainCard} />
+                ) : !online || errors.includes('对话接力') || autoLoading ? null : (
+                  <div class="home-empty-card">
+                    <span>还没有对话接力，可设置某段对话完成一轮后自动把回复交给另一段对话继续处理。</span>
+                    <button
+                      type="button"
+                      class="link-btn"
+                      disabled={automatableCount < 2}
+                      onClick={() => setChainModal({ open: true, editing: null })}
+                    >
+                      新建第一条接力
+                    </button>
+                  </div>
+                )}
+              </section>
+  ) : null;
+
   if (!device) return <div class="boot" role="status">正在读取对话…</div>;
 
   return (
@@ -649,11 +728,9 @@ export function Home({
                 <h1>
                   {view === 'teams'
                     ? '多 AI 协作'
-                    : view === 'schedules'
-                      ? '定时任务'
-                      : view === 'chains'
-                        ? '对话接力'
-                        : '工作台'}
+                    : view === 'schedules' || view === 'chains'
+                      ? '定时与接力'
+                      : '工作台'}
                 </h1>
                 <p class="home-sub">
                   {model.projects.length} 个项目 ·{' '}
@@ -676,6 +753,14 @@ export function Home({
                 </div>
               )}
             </header>
+
+            {hasTasks && view !== 'history' && (
+              <nav class="home-task-bar" aria-label="任务类型">
+                <button type="button" class={`task-tab${view === 'all' ? ' on' : ''}`} aria-pressed={view === 'all'} onClick={() => onView('all')}>全部概览</button>
+                {hasTeams && <button type="button" class={`task-tab${view === 'teams' ? ' on' : ''}`} aria-pressed={view === 'teams'} onClick={() => onView('teams')}>多 AI 协作</button>}
+                {(hasWork || hasChains) && <button type="button" class={`task-tab${view === 'schedules' || view === 'chains' ? ' on' : ''}`} aria-pressed={view === 'schedules' || view === 'chains'} onClick={() => onView(hasWork ? 'schedules' : 'chains')}>定时与接力</button>}
+              </nav>
+            )}
 
             {!online ? (
               <div class="home-offline" role="status">
@@ -723,15 +808,6 @@ export function Home({
                   </button>
                 ))}
               </div>
-            )}
-
-            {tasks && (
-              <nav class="home-task-bar" aria-label="任务类型">
-                <button type="button" class="task-tab" onClick={() => onView('all')}>全部概览</button>
-                {hasTeams && <button type="button" class={`task-tab${view === 'teams' ? ' on' : ''}`} aria-pressed={view === 'teams'} onClick={() => onView('teams')}>多 AI 协作</button>}
-                {hasWork && <button type="button" class={`task-tab${view === 'schedules' ? ' on' : ''}`} aria-pressed={view === 'schedules'} onClick={() => onView('schedules')}>定时任务</button>}
-                {hasChains && <button type="button" class={`task-tab${view === 'chains' ? ' on' : ''}`} aria-pressed={view === 'chains'} onClick={() => onView('chains')}>对话接力</button>}
-              </nav>
             )}
 
             {!tasks && pickingActive && (
@@ -813,82 +889,11 @@ export function Home({
                   </div>
                 )}
               </section>
-            ) : view === 'schedules' ? (
-              <section class="home-sec">
-                <div class="home-sec-head">
-                  <h2>定时提问任务</h2>
-                  <span class="sec-count">{status('定时任务', schedules.length)}</span>
-                  <button
-                    type="button"
-                    class="link-btn sec-act"
-                    disabled={!online || autoLoading}
-                    onClick={() => loadAutomations()}
-                  >
-                    {autoLoading ? '刷新中…' : '刷新'}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn primary small"
-                    disabled={!online || automatableCount === 0}
-                    onClick={() => setScheduleModal({ open: true, editing: null })}
-                  >
-                    新建定时
-                  </button>
-                </div>
-                {schedules.length > 0 ? (
-                  <PagedGrid key="schedules" className="auto-grid" items={schedules} render={scheduleCard} />
-                ) : !online || errors.includes('定时任务') || autoLoading ? null : (
-                  <div class="home-empty-card">
-                    <span>还没有定时任务，可按天、按星期、固定间隔或单次定时向对话发消息。</span>
-                    <button
-                      type="button"
-                      class="link-btn"
-                      disabled={automatableCount === 0}
-                      onClick={() => setScheduleModal({ open: true, editing: null })}
-                    >
-                      新建第一个定时任务
-                    </button>
-                  </div>
-                )}
-              </section>
-            ) : view === 'chains' ? (
-              <section class="home-sec">
-                <div class="home-sec-head">
-                  <h2>对话接力规则</h2>
-                  <span class="sec-count">{status('对话接力', chains.length)}</span>
-                  <button
-                    type="button"
-                    class="link-btn sec-act"
-                    disabled={!online || autoLoading}
-                    onClick={() => loadAutomations()}
-                  >
-                    {autoLoading ? '刷新中…' : '刷新'}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn primary small"
-                    disabled={!online || automatableCount < 2}
-                    onClick={() => setChainModal({ open: true, editing: null })}
-                  >
-                    新建接力
-                  </button>
-                </div>
-                {chains.length > 0 ? (
-                  <PagedGrid key="chains" className="auto-grid" items={chains} render={chainCard} />
-                ) : !online || errors.includes('对话接力') || autoLoading ? null : (
-                  <div class="home-empty-card">
-                    <span>还没有对话接力，可设置某段对话完成一轮后自动把回复交给另一段对话继续处理。</span>
-                    <button
-                      type="button"
-                      class="link-btn"
-                      disabled={automatableCount < 2}
-                      onClick={() => setChainModal({ open: true, editing: null })}
-                    >
-                      新建第一条接力
-                    </button>
-                  </div>
-                )}
-              </section>
+            ) : (view === 'schedules' || view === 'chains') ? (
+              <>
+                {hasWork ? scheduleSection : null}
+                {hasChains ? chainSection : null}
+              </>
             ) : view === 'attention' ? (
               <section class="home-sec">
                 <div class="home-sec-head">

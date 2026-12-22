@@ -906,3 +906,54 @@ html[data-theme="dark"] .col-side {
   -webkit-backdrop-filter: none !important;
 }
 html[data-theme="dark"] .col-grip { background: transparent !important; }
+
+/* ---- Codex-like sidebar / workspace split -------------------------------- */
+:root {
+  --pa-sidebar-bg: #f6f6f7;
+  --pa-main-bg: #ffffff;
+}
+html[data-theme="dark"] {
+  --pa-sidebar-bg: #1c1c1c;
+  --pa-main-bg: #181818;
+}
+html .shell,
+html[data-theme="dark"] .shell {
+  background: var(--pa-sidebar-bg) !important;
+  animation: none !important;
+  transition: background-color .24s var(--ease) !important;
+}
+html .col-side,
+html[data-theme="dark"] .col-side {
+  background: transparent !important;
+  border-right: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+}
+html .col-main,
+html[data-theme="dark"] .col-main {
+  background: var(--pa-main-bg) !important;
+  border-radius: 16px 0 0 16px;
+  overflow: hidden;
+}
+html .col-grip,
+html[data-theme="dark"] .col-grip {
+  background: transparent !important;
+}
+html .shell,
+html[data-theme="dark"] .shell { transition: background-color .24s var(--ease) !important; }
+@media (max-width: 760px) {
+  html .col-main,
+  html[data-theme="dark"] .col-main { border-radius: 0; }
+}
+
+
+/* The global input style must not paint a second pill inside the sidebar search field. */
+.side-search-wrap .side-search {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  outline: none !important;
+}

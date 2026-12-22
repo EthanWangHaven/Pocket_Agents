@@ -77,7 +77,6 @@ export function App() {
 
   const [center, setCenter] = useState<Center>({ kind: 'home' });
   const [homeView, setHomeView] = useState<HomeView>('all');
-  const [autoCount, setAutoCount] = useState(0);
   const [groupMode, setGroupMode] = useState<SideGroupMode>(() => {
     try {
       return localStorage.getItem('rcli-console-group-v1') === 'status' ? 'status' : 'project';
@@ -1095,7 +1094,6 @@ export function App() {
         view={homeView}
         picked={picked}
         onView={setHomeView}
-        onAutoCount={setAutoCount}
         onOpen={open}
         onPick={pick}
         onPickMany={pickMany}
@@ -1117,13 +1115,9 @@ export function App() {
   const activeNav: SideNavSection =
     center.kind === 'board'
       ? 'board'
-      : center.kind === 'team' || (center.kind === 'home' && homeView === 'teams')
-        ? 'teams'
-        : center.kind === 'home' && (homeView === 'schedules' || homeView === 'chains')
-          ? 'automations'
-          : center.kind === 'home'
-            ? 'overview'
-            : '';
+      : center.kind === 'home'
+        ? 'overview'
+        : '';
 
   const pendingConfirmOther = current
     ? model.attention.find((t) => t.needs === 'confirm' && t.key !== current.key) || null
@@ -1138,7 +1132,6 @@ export function App() {
           selectedKey={center.kind === 'thread' ? current?.key || '' : ''}
           teamOpen={center.kind === 'team' ? center.id : ''}
           activeNav={activeNav}
-          autoCount={autoCount}
           groupMode={groupMode}
           selectMode={sideSelect}
           picked={picked}
@@ -1168,8 +1161,6 @@ export function App() {
           connectionModeLabel={connectionModeLabel(device)}
           onOpenConnectionMode={() => setConnectionModeOpen(true)}
           onOpenBoard={openBoard}
-          onOpenTeams={openTeamsHome}
-          onOpenAutomations={openAutomationsHome}
           onPalette={() => setPalette(true)}
         />
       </div>

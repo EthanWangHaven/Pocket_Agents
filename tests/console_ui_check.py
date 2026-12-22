@@ -195,7 +195,7 @@ def main():
             press(".home-batch-bar button", "完成")
             until("!document.querySelector('.home-batch-bar')", "exited multi-select mode")
             # Schedule creation & management directly in Overview
-            press(".home-task-bar button", "定时任务")
+            press(".home-task-bar button", "定时与接力")
             until("!!document.querySelector('.home-sec h2') && document.querySelector('.home-sec h2').textContent.includes('定时提问')", "schedules tab opened")
             press(".home-sec-head button", "新建定时")
             until("!!document.querySelector('.dlg textarea')", "schedule creation dialog")

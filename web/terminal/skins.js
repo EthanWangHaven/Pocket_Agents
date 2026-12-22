@@ -24,7 +24,7 @@
       goodSoft: '#203227', goodInk: '#a8da76', goodDot: '#9ece6a',
       badSoft: '#3b2428',
       chat: {
-        bg: '#141414', userBg: '#2a2a2a', userBorder: '#3a3a3a', userInk: '#f0f0f0',
+        bg: '#181818', userBg: '#2a2a2a', userBorder: '#3a3a3a', userInk: '#f0f0f0',
         codeBg: '#111111', codeBorder: '#303030', stepBg: '#1e1e1e', stepBorder: '#303030',
         composerBg: '#222222', composerBorder: '#3a3a3a', thoughtBorder: '#4a4a4a'
       },
