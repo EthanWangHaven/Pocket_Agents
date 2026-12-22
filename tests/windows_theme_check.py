@@ -15,7 +15,7 @@ def main():
         profile = Path(folder)
         settings = profile / "config.json"
         old = {"Skin": "paper", "RemoteEnabled": False, "Port": 18721}
-        for expected, background in (("pixel", "#f6eedc"), ("night", "#1a1b26")):
+        for expected, background in (("pixel", "#f2f2f7"), ("night", "#181818")):
             settings.write_text(json.dumps(old), encoding="utf-8")
             picture = profile / f"{expected}.png"
             subprocess.run([exe, "--screenshot", picture], cwd=exe.parent,

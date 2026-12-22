@@ -12,15 +12,9 @@ interface Props {
 }
 
 const SKINS: Array<{ id: string; label: string; side: string; main: string; ink: string }> = [
-  { id: 'pixel', label: '简洁', side: '#f2f2f7', main: '#ffffff', ink: '#1c1c1e' },
-  { id: 'auto', label: '跟随系统', side: '#f2f2f7', main: '#1a1b26', ink: '#7aa2f7' },
-  { id: 'night', label: '夜航', side: '#1a1b26', main: '#222436', ink: '#7aa2f7' },
-  { id: 'slate', label: '墨岩', side: '#17191e', main: '#1f232a', ink: '#61afef' },
-  { id: 'pine', label: '松林', side: '#1e2427', main: '#262e32', ink: '#a7c080' },
-  { id: 'dusk', label: '暮紫', side: '#1e1e2e', main: '#262638', ink: '#cba6f7' },
-  { id: 'dawn', label: '暖纸', side: '#f3ede3', main: '#fcf8f2', ink: '#322d47' },
-  { id: 'paper', label: '纸白', side: '#f2f3f7', main: '#ffffff', ink: '#1e212b' },
-  { id: 'pond', label: '锦鲤池塘', side: '#10191b', main: '#192628', ink: '#edbb83' },
+  { id: 'pixel', label: '浅色', side: '#f2f2f7', main: '#ffffff', ink: '#1c1c1e' },
+  { id: 'night', label: '深色', side: '#181818', main: '#222222', ink: '#e6e6e6' },
+  { id: 'auto', label: '跟随系统', side: '#f2f2f7', main: '#222222', ink: '#e6e6e6' },
 ];
 
 // as the phone names them (web/me.js)
@@ -87,6 +81,7 @@ export function SettingsDialog({ device, skin, onSkin, onToast, onClose }: Props
   };
 
   const quotas = (device?.quotas || []).filter((q) => q.windows?.length);
+  const activeSkin = skin === 'auto' ? 'auto' : skin === 'night' ? 'night' : 'pixel';
 
   return (
     <Dialog title="设置" wide onClose={onClose}>
@@ -94,7 +89,7 @@ export function SettingsDialog({ device, skin, onSkin, onToast, onClose }: Props
         <h3>外观</h3>
         <div class="skins">
           {SKINS.map((s) => (
-            <button key={s.id} type="button" data-choice={s.id} aria-pressed={skin === s.id} class={`skin${skin === s.id ? ' on' : ''}`} onClick={() => onSkin(s.id)}>
+            <button key={s.id} type="button" data-choice={s.id} aria-pressed={activeSkin === s.id} class={`skin${activeSkin === s.id ? ' on' : ''}`} onClick={() => onSkin(s.id)}>
               <span class="skin-pic" aria-hidden="true">
                 <span style={{ background: s.side }} />
                 <span style={{ background: s.main }}>
@@ -105,7 +100,7 @@ export function SettingsDialog({ device, skin, onSkin, onToast, onClose }: Props
             </button>
           ))}
         </div>
-        <p class="muted small">与手机 App 使用同一套配色。</p>
+        <p class="muted small">浅色、深色，或跟随系统。</p>
       </section>
 
       <section class="set-sec">

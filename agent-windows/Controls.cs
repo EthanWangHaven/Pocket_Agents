@@ -7,6 +7,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace RemoteCli {
 /// The look of the windows: the skins of the phone app, and the small things drawn with them.
@@ -14,8 +15,9 @@ public static class Theme {
     // One row per skin of the phone app (web/terminal/skins.js, Kit.java in the app): background, panel, raised,
     // line, ink, muted, accent, on accent, good, busy, bad. A new installation starts with the skin the app starts with.
     public static readonly string[] Names = { "night", "slate", "pine", "dusk", "paper", "dawn", "pond", "pixel" }, Titles = { "夜航", "墨岩", "松林", "暮紫", "纸白 · 清爽", "晨光 · 暖黄纸感", "锦鲤池塘", "简洁" };
+    public static readonly string[] Choices = { "pixel", "night", "auto" }, ChoiceTitles = { "浅色", "深色", "跟随系统" };
     static readonly int[][] Skins = {
-        new[] { 0x1a1b26, 0x222436, 0x2c3048, 0x323756, 0xc0caf5, 0x8892b8, 0x7aa2f7, 0x10121c, 0x9ece6a, 0xe0af68, 0xf7768e },
+        new[] { 0x181818, 0x222222, 0x2a2a2a, 0x3a3a3a, 0xe6e6e6, 0x98989d, 0xe5e5e5, 0x181818, 0xa8da76, 0xf0c47a, 0xf38ba8 },
         new[] { 0x17191e, 0x1f232a, 0x292e38, 0x333a47, 0xd7dae0, 0x8891a0, 0x61afef, 0x0f1216, 0x98c379, 0xe5c07b, 0xe06c75 },
         new[] { 0x1e2427, 0x262e32, 0x313b40, 0x3b474d, 0xd3c6aa, 0x8e9d92, 0xa7c080, 0x182019, 0xa7c080, 0xdbbc7f, 0xe67e80 },
         new[] { 0x1e1e2e, 0x262638, 0x313247, 0x3a3b54, 0xcdd6f4, 0x969ab5, 0xcba6f7, 0x181524, 0xa6e3a1, 0xf9e2af, 0xf38ba8 },
@@ -24,18 +26,37 @@ public static class Theme {
         new[] { 0x10191b, 0x192628, 0x243537, 0x2e4244, 0xe2ece9, 0xa4b7b6, 0xedbb83, 0x10191b, 0xa8c99a, 0xe7c58b, 0xf39188 },
         new[] { 0xf2f2f7, 0xffffff, 0xf7f7fa, 0xd9d9df, 0x1c1c1e, 0x8e8e93, 0x1c1c1e, 0xffffff, 0x2b7a4b, 0x9a6200, 0xc0392b } };
     public static bool Pixel { get { return Skin == "pixel"; } }
-    public const string Default = "paper";
+    public const string Default = "pixel";
     public static Color Bg, Side, Panel, Raised, Hover, Line, Ink, Muted, Faint, Accent, AccentOver, AccentDown, OnAccent, SolidInk, SolidOver, SolidDown, OnSolid, Good, Busy, Bad, Caption;
+    public static string Requested = "pixel";
     public static bool Light;
     public static string Skin = "";
     static Theme() { Use(Default); }
     public static Color Mix(Color a, Color b, float t) { return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t)); }
     /// Takes the skin with this name; a name that is not one of them gives the default.
+    static bool SystemDark() {
+        try {
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) {
+                object value = key == null ? null : key.GetValue("AppsUseLightTheme");
+                if (value is int) return (int)value == 0;
+            }
+        } catch { }
+        return false;
+    }
+    /// Collapses the old palette names into the three supported appearances.
+    public static string Resolve(string name) {
+        if (name == "auto") return SystemDark() ? "night" : "pixel";
+        if (name == "night" || name == "slate" || name == "pine" || name == "dusk" || name == "pond") return "night";
+        return "pixel";
+    }
     public static void Use(string name) {
-        int at = Array.IndexOf(Names, name);
+        string requested = name == "auto" ? "auto" : Resolve(name);
+        string resolved = Resolve(name);
+        int at = Array.IndexOf(Names, resolved);
         if (at < 0) at = Array.IndexOf(Names, Default);
         Color[] c = Array.ConvertAll(Skins[at], value => Color.FromArgb(255, Color.FromArgb(value)));
         Skin = Names[at];
+        Requested = requested;
         Bg = c[0]; Panel = c[1]; Raised = c[2]; Line = c[3]; Ink = c[4]; Muted = c[5]; Accent = c[6]; OnAccent = c[7]; Good = c[8]; Busy = c[9]; Bad = c[10];
         Light = (Bg.R * 299 + Bg.G * 587 + Bg.B * 114) / 1000 > 150;
         Side = Mix(Bg, Panel, 0.55f); Hover = Mix(Raised, Ink, 0.08f); Faint = Mix(Muted, Bg, 0.42f);
@@ -115,9 +136,19 @@ public static class Theme {
         }
     }
     static Icon AppIcon(Size? preferred = null) {
-        using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("remote-ai.ico")) {
-            return preferred.HasValue ? new Icon(stream, preferred.Value) : new Icon(stream);
+        Stream stream = null;
+        try {
+            stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("remote-ai.ico");
+            if (stream != null) return preferred.HasValue ? new Icon(stream, preferred.Value) : new Icon(stream);
+        } catch (Exception) {
+            // A frame that cannot be decoded must never leave a window or the tray with the system's blank page icon.
+            if (stream != null) try { stream.Position = 0; return new Icon(stream); } catch (Exception) { }
+        } finally {
+            if (stream != null) stream.Dispose();
         }
+        // The resource is missing or damaged: fall back to the icon carried by the .exe itself.
+        try { Icon fromExe = Icon.ExtractAssociatedIcon(Application.ExecutablePath); if (fromExe != null) return fromExe; } catch (Exception) { }
+        return (Icon)SystemIcons.Application.Clone();
     }
     public static Bitmap Mark(int size) {
         // System.Drawing on .NET Framework can draw a PNG-compressed ICO frame through its Win32 handle.
@@ -127,20 +158,47 @@ public static class Theme {
             return new Bitmap(bitmap, size, size);
     }
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     public static Icon TrayIcon() { return AppIcon(SystemInformation.SmallIconSize); }
+    /// The tray lives on the primary monitor whose scaling decides how many pixels the frame has; 16 at 100%, 20 at 125%, 24 at 150%.
+    public static Icon TrayIcon(int dpi) {
+        int pixels = Math.Max(16, Math.Min(64, (int)Math.Round(16.0 * Math.Max(96, dpi) / 96.0)));
+        return AppIcon(new Size(pixels, pixels));
+    }
     /// Applies the shared multi-size icon to a Form, binding exact small (title bar) and big (taskbar / Alt+Tab) frames.
     public static void ApplyIcon(Form form) {
         if (form == null) return;
         Icon baseIcon = AppIcon(), smallIcon = AppIcon(SystemInformation.SmallIconSize), bigIcon = AppIcon(SystemInformation.IconSize);
+        var spare = new List<Icon>();
         form.Icon = baseIcon;
         Action push = () => {
             if (!form.IsHandleCreated) return;
             SendMessage(form.Handle, 0x0080, IntPtr.Zero, smallIcon.Handle);
             SendMessage(form.Handle, 0x0080, (IntPtr)1, bigIcon.Handle);
+            // Announce the change so the taskbar button redraws itself: without this Windows can keep showing its default
+            // blank page after the program was updated in place, or after the window came back from the tray.
+            SetWindowPos(form.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+        };
+        // Moving to a monitor with another scaling changes the pixel size the taskbar and tray ask for; a stale frame is
+        // drawn blurry, or as a blank tile once Windows gives up on scaling it. 16 / 20 / 24 / 32 pixels at 100-200 %.
+        Action<int> reshape = dpi => {
+            try {
+                int pixels = Math.Max(16, Math.Min(64, (int)Math.Round(16.0 * Math.Max(96, dpi) / 96.0)));
+                if (pixels == smallIcon.Width) return;
+                Icon nextSmall = AppIcon(new Size(pixels, pixels)), nextBig = AppIcon(new Size(Math.Min(64, pixels * 2), Math.Min(64, pixels * 2)));
+                spare.Add(smallIcon); spare.Add(bigIcon);
+                smallIcon = nextSmall; bigIcon = nextBig;
+                push();
+            } catch (Exception) { }
         };
         form.HandleCreated += (s, e) => push();
+        form.VisibleChanged += (s, e) => { if (form.Visible) push(); };
+        form.DpiChanged += (s, e) => reshape(e.DeviceDpiNew);
         if (form.IsHandleCreated) push();
-        form.Disposed += (s, e) => { baseIcon.Dispose(); smallIcon.Dispose(); bigIcon.Dispose(); };
+        form.Disposed += (s, e) => {
+            baseIcon.Dispose(); smallIcon.Dispose(); bigIcon.Dispose();
+            foreach (Icon extra in spare) extra.Dispose();
+        };
     }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr window, string app, string ids);

@@ -51,7 +51,14 @@ type Center =
   | { kind: 'diff'; target: DiffTarget }
   | { kind: 'file'; target: FilePreviewTarget };
 
-const SKINS = new Set(['auto', 'paper', 'dawn', 'night', 'slate', 'pine', 'dusk', 'pond', 'pixel']);
+const SKINS = new Set(['auto', 'paper', 'pixel', 'night']);
+
+function normalizeSkin(name: string | null): string {
+  if (name === 'auto' || name === 'paper' || name === 'pixel' || name === 'night') return name;
+  if (name === 'slate' || name === 'pine' || name === 'dusk' || name === 'pond') return 'night';
+  if (name === 'dawn') return 'paper';
+  return 'pixel';
+}
 
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -1505,18 +1512,17 @@ function AddProject({ device, onClose, onAdded }: { device: DeviceInfo | null; o
 function initialSkin(): string {
   try {
     const asked = new URLSearchParams(window.location.search).get('skin');
-    if (asked && SKINS.has(asked)) return asked;
+    if (asked) return normalizeSkin(asked);
     const native = (window as any).RemoteCliNative?.pref?.('skin');
-    if (native && SKINS.has(native)) return native;
-    const saved = localStorage.getItem('rcli-skin') || 'pixel';
-    return SKINS.has(saved) ? saved : 'pixel';
+    if (native) return normalizeSkin(native);
+    return normalizeSkin(localStorage.getItem('rcli-skin') || 'pixel');
   } catch {
     return 'pixel';
   }
 }
 
 function paintSkin(name: string) {
-  const chosen = SKINS.has(name) ? name : 'paper';
+  const chosen = normalizeSkin(name);
   const win = window as any;
   if (typeof win.RemoteCliPaint === 'function') {
     const applied = win.RemoteCliPaint(chosen);
@@ -1530,7 +1536,7 @@ function paintSkin(name: string) {
     }
     return;
   }
-  document.documentElement.dataset.skin = chosen === 'auto' ? 'paper' : chosen;
+  document.documentElement.dataset.skin = chosen === 'auto' ? 'pixel' : chosen;
 }
 
 function connectionModeLabel(device: DeviceInfo | null): string {

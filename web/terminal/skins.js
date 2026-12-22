@@ -12,28 +12,27 @@
     } catch (_) { /* storage disabled */ }
   }
   const pondModule = new URL('../themes/pond.js', document.currentScript.src).href;
-  const pixelSheet = new URL('../themes/pixel.css', document.currentScript.src).href;
-  let pondLoading, pond, pixelLink;
+  let pondLoading, pond;
   const SKINS = {
     night: {
-      name: '夜航',
-      bg: '#1a1b26', panel: '#222436', raised: '#2c3048', sub: '#151621',
-      border: '#2e334e', divider: '#282c44', line: '#323756', muted: '#8892b8',
-      accent: '#7aa2f7', onAccent: '#10121c',
-      accentSoft: '#232c4a', accentInk: '#9ab8ff',
-      busySoft: '#352b1f', busyInk: '#f0c47a', busyDot: '#e0af68',
-      goodSoft: '#1f3327', goodInk: '#a8da76', goodDot: '#9ece6a',
-      badSoft: '#3b212c',
+      name: '深色',
+      bg: '#181818', panel: '#222222', raised: '#2a2a2a', sub: '#141414',
+      border: '#343434', divider: '#282828', line: '#3a3a3a', muted: '#98989d',
+      accent: '#e5e5e5', onAccent: '#181818',
+      accentSoft: '#2d2d2d', accentInk: '#f0f0f0',
+      busySoft: '#342c20', busyInk: '#f0c47a', busyDot: '#e0af68',
+      goodSoft: '#203227', goodInk: '#a8da76', goodDot: '#9ece6a',
+      badSoft: '#3b2428',
       chat: {
-        bg: '#171823', userBg: '#232d4b', userBorder: '#354574', userInk: '#e0e7ff',
-        codeBg: '#12131c', codeBorder: '#2a2e46', stepBg: '#1e2030', stepBorder: '#2d324c',
-        composerBg: '#212334', composerBorder: '#343a59', thoughtBorder: '#434d75'
+        bg: '#141414', userBg: '#2a2a2a', userBorder: '#3a3a3a', userInk: '#f0f0f0',
+        codeBg: '#111111', codeBorder: '#303030', stepBg: '#1e1e1e', stepBorder: '#303030',
+        composerBg: '#222222', composerBorder: '#3a3a3a', thoughtBorder: '#4a4a4a'
       },
-      term: { dock: '#1a1b26', keyBg: '#26293d', keyBorder: '#363b57', composerBg: '#222436' },
+      term: { dock: '#181818', keyBg: '#262626', keyBorder: '#3a3a3a', composerBg: '#222222' },
       t: {
-        background: '#161722', foreground: '#c0caf5', cursor: '#7aa2f7', cursorAccent: '#161722', selectionBackground: '#33467c',
-        black: '#15161e', red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#bb9af7', cyan: '#7dcfff', white: '#a9b1d6',
-        brightBlack: '#414868', brightRed: '#ff899d', brightGreen: '#9fe044', brightYellow: '#faba4a', brightBlue: '#8db0ff', brightMagenta: '#c7a9ff', brightCyan: '#a4daff', brightWhite: '#c0caf5'
+        background: '#161616', foreground: '#e6e6e6', cursor: '#e5e5e5', cursorAccent: '#161616', selectionBackground: '#3a3a3a',
+        black: '#1e1e1e', red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#bb9af7', cyan: '#7dcfff', white: '#c0c0c0',
+        brightBlack: '#5c5c5c', brightRed: '#ff899d', brightGreen: '#9fe044', brightYellow: '#faba4a', brightBlue: '#8db0ff', brightMagenta: '#c7a9ff', brightCyan: '#a4daff', brightWhite: '#e6e6e6'
       }
     },
     slate: {
@@ -122,43 +121,45 @@
     },
     // Light skins: each carries its own canvas, paper, chat surface and semantic tints without cross-bleeding.
     pixel: {
-      name: '像素山谷', light: true,
-      bg: '#f6eedc', panel: '#fffaf0', raised: '#ede2cb', sub: '#f6efdf',
-      border: '#c5b398', divider: '#e0d4bd', line: '#b9a588', muted: '#685e59',
-      accent: '#136c70', onAccent: '#ffffff', accentSoft: '#d5eee5', accentInk: '#115859',
-      busySoft: '#ffedc1', busyInk: '#824509', busyDot: '#b96912',
-      goodSoft: '#e1f1d6', goodInk: '#315f39', goodDot: '#458149', badSoft: '#ffe2db',
+      name: '浅色', light: true,
+      bg: '#f2f2f7', panel: '#ffffff', raised: '#f7f7fa', sub: '#f6f7fa',
+      border: '#d9d9df', divider: '#e5e5ea', line: '#d1d1d6', muted: '#8e8e93',
+      accent: '#1c1c1e', onAccent: '#ffffff',
+      accentSoft: '#e8e8ed', accentInk: '#1c1c1e',
+      busySoft: '#fbf1e2', busyInk: '#855200', busyDot: '#ff9f0a',
+      goodSoft: '#eaf4ee', goodInk: '#21633d', goodDot: '#34c759',
+      badSoft: '#fbeaea',
       chat: {
-        bg: '#fffaf0', userBg: '#d9efe6', userBorder: '#7daaa0', userInk: '#203e40',
-        codeBg: '#f4eddd', codeBorder: '#d7c5a7', stepBg: '#faf2df', stepBorder: '#d4c3a5',
-        composerBg: '#fffdf7', composerBorder: '#ab967b', thoughtBorder: '#b9a588'
+        bg: '#ffffff', userBg: '#f2f2f7', userBorder: '#d9d9df', userInk: '#1c1c1e',
+        codeBg: '#f7f7fa', codeBorder: '#d9d9df', stepBg: '#ffffff', stepBorder: '#e5e5ea',
+        composerBg: '#ffffff', composerBorder: '#d9d9df', thoughtBorder: '#d1d1d6'
       },
-      term: { dock: '#f6eedc', keyBg: '#fffaf0', keyBorder: '#af987a', composerBg: '#fffdf7' },
+      term: { dock: '#f2f2f7', keyBg: '#ffffff', keyBorder: '#d1d1d6', composerBg: '#ffffff' },
       t: {
-        background: '#fffaf0', foreground: '#37334a', cursor: '#136c70', cursorAccent: '#fffaf0', selectionBackground: '#b5ded6',
-        black: '#302d45', red: '#a63635', green: '#326a40', yellow: '#8a500b', blue: '#34578e', magenta: '#81478e', cyan: '#10696e', white: '#857c76',
-        brightBlack: '#685e59', brightRed: '#bc403d', brightGreen: '#34744e', brightYellow: '#955505', brightBlue: '#2c62a4', brightMagenta: '#985486', brightCyan: '#097479', brightWhite: '#37334a'
+        background: '#fbfbfc', foreground: '#1c1c1e', cursor: '#1c1c1e', cursorAccent: '#fbfbfc', selectionBackground: '#d9d9df',
+        black: '#1c1c1e', red: '#c0261a', green: '#2b7a4b', yellow: '#9a6200', blue: '#2445c8', magenta: '#7c3aed', cyan: '#0b7a96', white: '#8e8e93',
+        brightBlack: '#5b6270', brightRed: '#dc2626', brightGreen: '#34c759', brightYellow: '#d97706', brightBlue: '#2f54eb', brightMagenta: '#9333ea', brightCyan: '#0891b2', brightWhite: '#1c1c1e'
       }
     },
     paper: {
-      name: '纸白', light: true,
-      bg: '#f2f3f7', panel: '#ffffff', raised: '#eef0f5', sub: '#f6f7fa',
-      border: '#e5e8ef', divider: '#eceef3', line: '#dfe3eb', muted: '#5b6270',
-      accent: '#2f54eb', onAccent: '#ffffff',
-      accentSoft: '#edf1ff', accentInk: '#2445c8',
-      busySoft: '#fff6e8', busyInk: '#8a4b00', busyDot: '#ea8c00',
-      goodSoft: '#e4f7eb', goodInk: '#15763a', goodDot: '#16a34a',
-      badSoft: '#fdedec',
+      name: '浅色', light: true,
+      bg: '#f2f2f7', panel: '#ffffff', raised: '#f7f7fa', sub: '#f6f7fa',
+      border: '#d9d9df', divider: '#e5e5ea', line: '#d1d1d6', muted: '#8e8e93',
+      accent: '#1c1c1e', onAccent: '#ffffff',
+      accentSoft: '#e8e8ed', accentInk: '#1c1c1e',
+      busySoft: '#fbf1e2', busyInk: '#855200', busyDot: '#ff9f0a',
+      goodSoft: '#eaf4ee', goodInk: '#21633d', goodDot: '#34c759',
+      badSoft: '#fbeaea',
       chat: {
-        bg: '#ffffff', userBg: '#eef2ff', userBorder: '#d7e0ff', userInk: '#141e3c',
-        codeBg: '#f6f7fa', codeBorder: '#e5e8ef', stepBg: '#fafbfe', stepBorder: '#e6e9f2',
-        composerBg: '#f4f6fa', composerBorder: '#dfe3ee', thoughtBorder: '#cfd6e6'
+        bg: '#ffffff', userBg: '#f2f2f7', userBorder: '#d9d9df', userInk: '#1c1c1e',
+        codeBg: '#f7f7fa', codeBorder: '#d9d9df', stepBg: '#ffffff', stepBorder: '#e5e5ea',
+        composerBg: '#ffffff', composerBorder: '#d9d9df', thoughtBorder: '#d1d1d6'
       },
-      term: { dock: '#f2f3f7', keyBg: '#ffffff', keyBorder: '#dfe3eb', composerBg: '#ffffff' },
+      term: { dock: '#f2f2f7', keyBg: '#ffffff', keyBorder: '#d1d1d6', composerBg: '#ffffff' },
       t: {
-        background: '#fbfbfc', foreground: '#0e1116', cursor: '#2f54eb', cursorAccent: '#fbfbfc', selectionBackground: '#d9e1ff',
-        black: '#0e1116', red: '#c0261a', green: '#15803d', yellow: '#9a5b00', blue: '#2445c8', magenta: '#7c3aed', cyan: '#0b7a96', white: '#8b909c',
-        brightBlack: '#5b6270', brightRed: '#dc2626', brightGreen: '#16a34a', brightYellow: '#d97706', brightBlue: '#2f54eb', brightMagenta: '#9333ea', brightCyan: '#0891b2', brightWhite: '#0e1116'
+        background: '#fbfbfc', foreground: '#1c1c1e', cursor: '#1c1c1e', cursorAccent: '#fbfbfc', selectionBackground: '#d9d9df',
+        black: '#1c1c1e', red: '#c0261a', green: '#2b7a4b', yellow: '#9a6200', blue: '#2445c8', magenta: '#7c3aed', cyan: '#0b7a96', white: '#8e8e93',
+        brightBlack: '#5b6270', brightRed: '#dc2626', brightGreen: '#34c759', brightYellow: '#d97706', brightBlue: '#2f54eb', brightMagenta: '#9333ea', brightCyan: '#0891b2', brightWhite: '#1c1c1e'
       }
     },
     dawn: {
@@ -189,9 +190,11 @@
      out from what is behind it, whatever colour the program asked for. */
   window.RemoteCliLook = { minimumContrastRatio: 4.5 };
   const prefersDark = () => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const SKIN_ALIASES = { slate: 'night', pine: 'night', dusk: 'night', pond: 'night', dawn: 'pixel' };
   window.RemoteCliResolveSkin = name => {
-    if (name === 'auto') return prefersDark() ? 'night' : 'paper';
-    return SKINS[name] ? name : 'paper';
+    if (name === 'auto') return prefersDark() ? 'night' : 'pixel';
+    name = SKIN_ALIASES[name] || name;
+    return SKINS[name] ? name : 'pixel';
   };
   let requestedSkin = 'paper', systemWatcher = null;
   const systemListeners = new Set();
@@ -260,13 +263,6 @@
     style.colorScheme = s.light ? 'light' : 'dark';
     document.documentElement.dataset.skin = resolved;
     document.documentElement.dataset.theme = s.light ? 'light' : 'dark';
-    if (resolved === 'pixel' && !pixelLink && !location.pathname.includes('/console/')) {
-      pixelLink = document.createElement('link');
-      pixelLink.rel = 'stylesheet';
-      pixelLink.href = pixelSheet;
-      pixelLink.onerror = () => { pixelLink.remove(); pixelLink = null; };
-      document.head.appendChild(pixelLink);
-    }
     if (pond) pond.setEnabled(resolved === 'pond');
     else if (resolved === 'pond' && !pondLoading) {
       pondLoading = import(pondModule).then(({ PondTheme }) => {

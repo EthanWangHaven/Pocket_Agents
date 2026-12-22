@@ -63,35 +63,37 @@ public final class MainActivity extends Activity {
     }
     /** Resolves "auto" against Android's night mode into the concrete light or dark palette name. */
     private String resolveSkin(String chosen) {
-        if (!"auto".equals(chosen)) return chosen == null || chosen.isEmpty() ? "paper" : chosen;
+        if (!"auto".equals(chosen)) return chosen == null || chosen.isEmpty() ? "pixel" : chosen;
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        return night ? "night" : "paper";
+        return night ? "night" : "pixel";
+    }
+    private static String appearanceTitle(String name) {
+        if ("auto".equals(name)) return "跟随系统";
+        if ("night".equals(name)) return "深色";
+        return "浅色";
     }
     /** The app's own screens use the app's skin, whatever the page shown last looked like. */
     private void repaint() { kit.palette(Kit.shade(resolveSkin(prefs.getString("look-skin", "pixel")))); }
     /** The look: one skin for the app (workbench and lists), and for the terminal either the same or one of its own. */
     void look() {
         final String app = prefs.getString("look-skin", "pixel"), terminal = prefs.getString("look-termskin", "");
-        String appShown = "auto".equals(app) ? "跟随系统" : Kit.title(app);
-        String termShown = terminal.isEmpty() ? "跟随 App" : "auto".equals(terminal) ? "跟随系统" : Kit.title(terminal);
+        String appShown = appearanceTitle(app);
+        String termShown = terminal.isEmpty() ? "跟随 App" : appearanceTitle(terminal);
         kit.sheet("外观", "对所有电脑生效。", new String[]{"App 外观", "终端外观"},
             new String[]{"工作台和列表 · 当前：" + appShown, "当前：" + termShown}, -1, which -> {
             final boolean own = which == 1;
-            int extra = own ? 2 : 1;
-            String[] labels = new String[Kit.NAMES.length + extra], notes = new String[labels.length];
-            int idx = 0;
-            if (own) { labels[idx] = "跟随 App 外观"; notes[idx] = terminal.isEmpty() ? "当前使用" : null; idx++; }
-            labels[idx] = "跟随系统";
-            notes[idx] = ("auto".equals(own ? terminal : app) ? "当前使用 · " : "") + "深色时用夜航，浅色时用纸白";
-            for (int i = 0; i < Kit.NAMES.length; i++) {
-                labels[i + extra] = Kit.TITLES[i];
-                notes[i + extra] = Kit.NAMES[i].equals(own ? terminal : app) ? "当前使用" : null;
-                if (Kit.NAMES[i].equals("pond")) notes[i + extra] = (notes[i + extra] == null ? "" : "当前使用 · ") + "对话和终端显示动态锦鲤，可暂停";
+            final String[] keys = own ? new String[]{"", "pixel", "night", "auto"} : new String[]{"pixel", "night", "auto"};
+            final String[] labels = own ? new String[]{"跟随 App 外观", "浅色", "深色", "跟随系统"} : new String[]{"浅色", "深色", "跟随系统"};
+            final String[] notes = new String[labels.length];
+            for (int i = 0; i < keys.length; i++) {
+                String key = keys[i], current = own ? terminal : app;
+                if (own && key.isEmpty()) notes[i] = current.isEmpty() ? "当前使用" : null;
+                else notes[i] = key.equals(current) ? "当前使用" : null;
+                if ("auto".equals(key)) notes[i] = (notes[i] == null ? "" : "当前使用 · ") + "深色时用深色，浅色时用浅色";
             }
             kit.sheet(own ? "终端外观" : "App 外观", own ? "只用于终端画面。" : "用于工作台和每台电脑的列表；终端跟随时也用它。", labels, notes, -1, picked -> {
                 if (own && picked == 0) prefs.edit().remove("look-termskin").apply();
-                else if (picked == (own ? 1 : 0)) prefs.edit().putString(own ? "look-termskin" : "look-skin", "auto").apply();
-                else prefs.edit().putString(own ? "look-termskin" : "look-skin", Kit.NAMES[picked - extra]).apply();
+                else prefs.edit().putString(own ? "look-termskin" : "look-skin", keys[picked]).apply();
                 home("");
             });
         });

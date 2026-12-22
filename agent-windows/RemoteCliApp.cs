@@ -124,6 +124,8 @@ public sealed partial class App : Form {
             config["Skin"] = "pixel";
             Keep("PixelThemeApplied", true);
         }
+        string savedSkin = Convert.ToString(config["Skin"]);
+        if (savedSkin != "auto") config["Skin"] = Theme.Resolve(savedSkin);
         if (Array.IndexOf(new[] { "lan", "cloud", "own", "public" }, Mode) < 0) config["Mode"] = "lan";
         try { password = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(PasswordFile), null, DataProtectionScope.CurrentUser)); } catch { password = ""; }
         if (password.Length == 0) SetPassword(NewPassword());
@@ -350,6 +352,10 @@ public sealed partial class App : Form {
     void OnNetworkAddressChanged(object sender, EventArgs e) {
         routeCatalog.InvalidateInterfaces();
         HandleEnvironmentWake();
+    }
+    void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) {
+        if (quitting || Theme.Requested != "auto") return;
+        try { BeginInvoke(new Action(() => { if (!quitting && Theme.Requested == "auto") Wear("auto"); })); } catch (InvalidOperationException) { }
     }
 
     void HandleEnvironmentWake() {
@@ -745,7 +751,7 @@ public sealed partial class App : Form {
         Theme.Use(name);
         if (parts != null) Theme.Paint(parts);
         if (IsHandleCreated) Theme.Title(Handle);
-        skinPick.Set(Theme.Titles[Array.IndexOf(Theme.Names, Theme.Skin)]);
+        skinPick.Set(Theme.ChoiceTitles[Math.Max(0, Array.IndexOf(Theme.Choices, Theme.Requested))]);
         ShowProjects(); activityMark = "\n"; RefreshActivity();
         Say(said.Length > 0 ? said : "正在启动…", trouble);
         ShowMode();
@@ -961,10 +967,10 @@ public sealed partial class App : Form {
     }
     void SyncSkinFromConsole(string skinName) {
         if (String.IsNullOrEmpty(skinName)) return;
-        if (Array.IndexOf(Theme.Names, skinName) >= 0 && Theme.Skin != skinName) {
-            Keep("Skin", skinName);
-            Wear(skinName);
-        }
+        string requested = skinName == "auto" ? "auto" : Theme.Resolve(skinName);
+        if (Theme.Requested == requested) return;
+        Keep("Skin", requested);
+        Wear(requested);
     }
     void OpenConsole(string openId = "", string tab = "") {
         string origin = localRelayUp && localRelayPort > 0 ? "http://127.0.0.1:" + localRelayPort : Convert.ToString(config["Server"]).TrimEnd('/');
@@ -1223,12 +1229,12 @@ public sealed partial class App : Form {
             Keep("Port", wanted); Toast("端口已改为 " + wanted); if (!RelayMode) Reconnect();
         };
         portBox.Box.Leave += port; portBox.Box.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; port(s, e); } };
-        skinPick.Set(Theme.Titles[Array.IndexOf(Theme.Names, Theme.Default)]);
+        skinPick.Set(Theme.ChoiceTitles[Math.Max(0, Array.IndexOf(Theme.Choices, Theme.Requested))]);
         skinPick.Opening += (s, e) => {
             var menu = Theme.Menu();
-            for (int i = 0; i < Theme.Names.Length; i++) {
-                string name = Theme.Names[i];
-                var item = new ToolStripMenuItem(Theme.Titles[i]) { Checked = name == Theme.Skin };
+            for (int i = 0; i < Theme.Choices.Length; i++) {
+                string name = Theme.Choices[i];
+                var item = new ToolStripMenuItem(Theme.ChoiceTitles[i]) { Checked = name == Theme.Requested };
                 item.Click += (c, a) => { Keep("Skin", name); Wear(name); };
                 menu.Items.Add(item);
             }
@@ -1268,7 +1274,7 @@ public sealed partial class App : Form {
             new SettingRow("新终端的权限", "Claude Code 和 Codex 从手机启动时用什么权限模式", rights, 250, 32),
             new SettingRow("公网隧道的协议", "隧道经常断开或出现 1033 时改用 HTTP/2", protocol, 170, 32),
             new SettingRow("本机端口", "局域网直连和公网隧道使用，被占用时换一个", portBox, 96, 32),
-            new SettingRow("外观", "和手机 App 相同的几种配色，默认与 App 一致", skinPick, 170, 32),
+            new SettingRow("外观", "浅色、深色，或跟随系统", skinPick, 170, 32),
             new SettingRow("自动检查更新", "开启后定期检查，有新版本时提示", autoUpdateSwitch, 46, 26),
             (updateRow = new SettingRow("版本 " + Version, UpdateAbout, updateControls, 300, 32)) };
         for (int i = 0; i < all.Length; i++) Place(rows, all[i], 2, 6 + i * 41, 648, 41);
@@ -1283,6 +1289,8 @@ public sealed partial class App : Form {
         toastTimer.Interval = 1600; toastTimer.Tick += (s, e) => { toastTimer.Stop(); toast.Visible = false; };
         activityTimer.Interval = 2000; activityTimer.Tick += (s, e) => { RefreshActivity(); if (pages.Count > 1 && pages[1].Visible && projectPick.Chosen != 0) ShowProjects(); };
         tray.Icon = Theme.TrayIcon(); tray.Visible = true; tray.Text = "Pocket Agents";
+        // The notification area asks for another pixel size when display scaling changes; re-bind so the icon never turns into a blank tile.
+        DpiChanged += (s, e) => { try { tray.Icon = Theme.TrayIcon(e.DeviceDpiNew); } catch (Exception) { } };
         tray.DoubleClick += (s, e) => { if (CanUseDesktopConsole()) OpenConsole(); else Reveal(); };
         tray.ContextMenuStrip = new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("打开桌面总控台", null, (s, e) => OpenConsole());
@@ -1404,6 +1412,7 @@ public sealed partial class App : Form {
             if (!systemEventsHooked) {
                 systemEventsHooked = true;
                 try { SystemEvents.PowerModeChanged += OnPowerModeChanged; } catch { }
+                try { SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged; } catch { }
                 try { NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged; } catch { }
             }
             routeCatalog.RefreshAsync(true);
@@ -1496,6 +1505,7 @@ public sealed partial class App : Form {
         if (systemEventsHooked) {
             systemEventsHooked = false;
             try { SystemEvents.PowerModeChanged -= OnPowerModeChanged; } catch { }
+            try { SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; } catch { }
             try { NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged; } catch { }
         }
         tray.Visible = false;
