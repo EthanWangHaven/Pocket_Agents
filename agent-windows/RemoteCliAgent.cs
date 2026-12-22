@@ -1540,6 +1540,7 @@ public sealed class TerminalAgent {
         ScanClaude(dirs, running, parents, found, ownerCounts, note);
         ScanCodex(dirs, running, parents, found, note);
         ScanAgy(dirs, running, parents, found, note);
+        ScanDsh(dirs, running, found, note);
         ScanExternal(dirs, running, parents, found, note, force);
         foreach (SessionInfo held in found.Where(s => s.Live)) {
             if (held.Tool == "claude") {
@@ -1780,6 +1781,28 @@ public sealed class TerminalAgent {
                 OwnershipKnown = true, Status = live ? state.Status : "", TakeoverReason = "请在 Antigravity 桌面版关闭这段对话" });
         }
     }
+    // DeepSeek Harness (DSH NEXT): the conversations it keeps, as its own summaries describe them. The bridge follows
+    // one in the running DSH, so none is held against the phone: one that is not open here is gone on with through
+    // the bridge as a conversation, and stays usable in DSH Desktop at the same time.
+    void ScanDsh(Dictionary<string, string> dirs, LiveTerminal[] running, List<SessionInfo> found, Action<string, string, DateTime, bool, string> note) {
+        try {
+            var counts = new Dictionary<string, int>();
+            foreach (var item in DshSessions.Summaries()) {
+                if (item.Folder.Length == 0) continue;
+                string dir = dirs.Where(d => SamePath(d.Value, item.Folder)).Select(d => d.Key).FirstOrDefault();
+                string kind = Folders.Terminal;
+                note(item.Folder, "dsh", item.Created, false, kind);
+                if (dir == null) {
+                    if (Elsewhere(item.Folder)) found.Add(new SessionInfo { Id = item.Id, Tool = "dsh", Dir = "", Folder = item.Folder, Kind = kind, Title = item.Title, Named = item.Named, Updated = item.Updated, Created = item.Created, Live = false, OwnershipKnown = true, Same = "" });
+                    continue;
+                }
+                int count; counts.TryGetValue(dir, out count);
+                if (count >= 15) continue;
+                counts[dir] = count + 1;
+                found.Add(new SessionInfo { Id = item.Id, Tool = "dsh", Dir = dir, Kind = kind, Title = item.Title, Named = item.Named, Updated = item.Updated, Created = item.Created, Live = false, OwnershipKnown = true, Same = item.Title });
+            }
+        } catch { }
+    }
     void ScanExternal(Dictionary<string, string> dirs, LiveTerminal[] running, Dictionary<int, int> parents, List<SessionInfo> found, Action<string, string, DateTime, bool, string> note, bool force) {
         try {
             foreach (var item in externalSessions.Scan(dirs, parents, force: force)) {
@@ -1956,6 +1979,11 @@ public sealed class TerminalAgent {
         foreach (string bin in binaries)
             foreach (string folder in searchDirs)
                 foreach (string ext in new[] { ".exe", ".cmd" }) { try { string path = Path.Combine(folder.Trim(), bin + ext); if (File.Exists(path)) return path; } catch { } }
+        // DSH NEXT is not on PATH: the bridge plugin it installs names the program to run in its descriptor.
+        if (name == "dsh") {
+            var bridge = DshSessions.Descriptor();
+            if (bridge != null && File.Exists(bridge.Command)) return bridge.Command;
+        }
         // Codex Desktop's bundled codex.exe is not on the user's PATH when Pocket Agents is launched from the tray.
         // Find the installed WindowsApps package so codex queue and Codex chats work in that launch mode too.
         if (name == "codex") {

@@ -325,6 +325,7 @@ export const TOOL_CATALOG: Record<string, ToolMeta> = {
   claude: { id: 'claude', label: 'Claude Code', short: 'Claude', mono: 'CC', color: '#a9441d', lightBg: '#fbe9e1', lightFg: '#a9441d', darkBg: '#3a2318', darkFg: '#f7b593', supportsChat: true },
   codex: { id: 'codex', label: 'Codex', short: 'Codex', mono: 'CX', color: '#1d4fbf', lightBg: '#e6eefd', lightFg: '#1d4fbf', darkBg: '#17284a', darkFg: '#9dbbf7', supportsChat: true },
   agy: { id: 'agy', label: 'Antigravity CLI', short: 'Agy', mono: 'AG', color: '#5536c9', lightBg: '#ece8fd', lightFg: '#5536c9', darkBg: '#261d4a', darkFg: '#bca9f8', supportsChat: true },
+  dsh: { id: 'dsh', label: 'DeepSeek Harness', short: 'DSH', mono: 'DS', color: '#3d5afe', lightBg: '#e8edff', lightFg: '#3b55d9', darkBg: '#1b2347', darkFg: '#9db1ff', supportsChat: true },
   gemini: { id: 'gemini', label: 'Gemini CLI', short: 'Gemini', mono: 'GM', color: '#2445c8', lightBg: '#e8efff', lightFg: '#2445c8', darkBg: '#1a2748', darkFg: '#9ab8ff', supportsChat: false },
   opencode: { id: 'opencode', label: 'OpenCode', short: 'OpenCode', mono: 'OC', color: '#15803d', lightBg: '#e6f6ec', lightFg: '#15803d', darkBg: '#153224', darkFg: '#86efac', supportsChat: false },
   cursor: { id: 'cursor', label: 'Cursor Agent', short: 'Cursor', mono: 'CS', color: '#6d28d9', lightBg: '#f1eaff', lightFg: '#6d28d9', darkBg: '#2b1f48', darkFg: '#d4b8ff', supportsChat: false },

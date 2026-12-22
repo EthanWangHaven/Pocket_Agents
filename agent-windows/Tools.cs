@@ -14,8 +14,8 @@ public abstract class Tool {
     public static readonly Tool Claude = new ClaudeTool(), Codex = new CodexTool(), Agy = new AgyTool(),
         Gemini = new GeminiTool(), OpenCode = new OpenCodeTool(), Cursor = new CursorTool(),
         Qoder = new QoderTool(), Cline = new ClineTool(), Pi = new PiTool(),
-        Kiro = new KiroTool(), Copilot = new CopilotTool(), Shell = new ShellTool();
-    public static readonly Tool[] All = { Claude, Codex, Agy, Gemini, OpenCode, Cursor, Qoder, Cline, Pi, Kiro, Copilot, Shell };
+        Kiro = new KiroTool(), Copilot = new CopilotTool(), Dsh = new DshTool(), Shell = new ShellTool();
+    public static readonly Tool[] All = { Claude, Codex, Agy, Gemini, OpenCode, Cursor, Qoder, Cline, Pi, Kiro, Copilot, Dsh, Shell };
 
     /// The tool by its name, null for one that is not known.
     public static Tool Of(string name) { return All.FirstOrDefault(t => t.Name == name); }
@@ -219,6 +219,22 @@ abstract class ExternalCliTool : Tool {
     public override void End(string session, int[] roots, Dictionary<int, int> parents) {
         new ExternalSessions().Takeover(Name, session, Transcript(session, ""), roots, parents);
     }
+}
+
+/// DeepSeek Harness (the DSH NEXT desktop app). Its conversations are its own and are taken up through the ACP
+/// bridge it installs: the bridge follows a conversation in the running DSH, so nothing has to be taken over, and a
+/// conversation that DSH has open can be gone on with here while it stays open there.
+sealed class DshTool : Tool {
+    public override string Name { get { return "dsh"; } }
+    public override string Label { get { return "DeepSeek Harness"; } }
+    public override bool Chats { get { return true; } }
+    public override bool ValidSession(string session) { return DshSessions.ValidSession(session); }
+    public override Chat CreateChat(string folder, Action<string> emit) {
+        if (AcpSpecs.Dsh == null) throw new ArgumentException("电脑上没有找到 DeepSeek Harness 的 ACP 桥接插件，请在 DSH 中启用 @agents-anywhere/dsh-agent-bridge 后再试");
+        return AcpChat.ForTool(Name, folder, emit);
+    }
+    public override string Arguments(string session, bool history, string mode, bool fork, bool noDaemon, bool fresh, string model = "", string effort = "") { return ""; }
+    public override string Transcript(string session, string root) { return DshSessions.RecordPath(session); }
 }
 
 sealed class GeminiTool : ExternalCliTool {

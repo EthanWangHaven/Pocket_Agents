@@ -7,7 +7,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   // The plain terminal is called what the computer calls it: PowerShell on Windows, the person's shell elsewhere.
-  const TOOLS = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', opencode: 'OpenCode', qoder: 'Qoder', cline: 'Cline', pi: 'Pi', shell: '终端' };
+  const TOOLS = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', gemini: 'Gemini CLI', opencode: 'OpenCode', cursor: 'Cursor', qoder: 'Qoder', cline: 'Cline', kiro: 'Kiro CLI', copilot: 'GitHub Copilot', pi: 'Pi', dsh: 'DeepSeek Harness', shell: '终端' };
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   const native = window.RemoteCliNative || null;
   // The look belongs to the app, not to one computer: inside the app it is kept there, so every computer's pages
@@ -451,7 +451,7 @@
   const CHAT_TOOLS = {
     claude: 'chat', codex: 'chat', agy: 'chat-agy',
     gemini: 'chat-gemini', opencode: 'chat-opencode', cursor: 'chat-cursor',
-    cline: 'chat-cline', kiro: 'chat-kiro', copilot: 'chat-copilot', pi: 'chat-pi',
+    cline: 'chat-cline', kiro: 'chat-kiro', copilot: 'chat-copilot', pi: 'chat-pi', dsh: 'chat-dsh',
   };
   const chatOk = tool => !!data && (data.device.features || []).includes('chat') && !!CHAT_TOOLS[tool] && (data.device.features || []).includes(CHAT_TOOLS[tool]) && (data.device.tools || []).includes(tool);
   async function chat(tool, dir, session, takeover, extra, params) {

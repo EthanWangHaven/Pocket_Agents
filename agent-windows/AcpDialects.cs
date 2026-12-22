@@ -677,6 +677,25 @@ public static class AcpSpecs {
         Dialect = new CopilotAcpDialect()
     };
 
+    /// DeepSeek Harness (DSH NEXT) through the ACP bridge its plugin installs: the program, its arguments and its
+    /// environment are the ones DSH wrote beside the bridge's launcher, read when first asked for.
+    static readonly Lazy<AcpSpec> DshLazy = new Lazy<AcpSpec>(() => {
+        var bridge = DshSessions.Descriptor();
+        if (bridge == null) return null;
+        var args = new List<string>(bridge.Args);
+        args.Add("--protocol");
+        args.Add("acp");
+        return new AcpSpec {
+            Tool = "dsh",
+            Args = DshSessions.ArgsLine(args),
+            ExtraEnv = bridge.Env,
+            ModelDiscovery = AcpModelDiscovery.InSession,
+            KeepsEverySession = true,
+            ValidSession = DshSessions.ValidSession
+        };
+    });
+    public static AcpSpec Dsh { get { return DshLazy.Value; } }
+
     static readonly Dictionary<string, AcpSpec> ByTool = new Dictionary<string, AcpSpec>(StringComparer.Ordinal) {
         { Agy.Tool, Agy },
         { Gemini.Tool, Gemini },
@@ -688,6 +707,7 @@ public static class AcpSpecs {
     };
 
     public static AcpSpec Of(string tool) {
+        if (tool == "dsh") return Dsh;
         AcpSpec spec;
         return tool != null && ByTool.TryGetValue(tool, out spec) ? spec : null;
     }

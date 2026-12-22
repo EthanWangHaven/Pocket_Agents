@@ -268,6 +268,26 @@ public static class Transcripts {
         }
     }
 
+    /// A DeepSeek Harness (DSH) conversation as its own summary holds it: one prompt and one answer for each turn.
+    static void ParseDsh(Collector c, string json) {
+        if (String.IsNullOrWhiteSpace(json)) return;
+        try {
+            var reader = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
+            var doc = reader.Deserialize<Dictionary<string, object>>(json);
+            var record = At(doc, "record") as Dictionary<string, object>;
+            var rows = At(record, "rows") as Dictionary<string, object>;
+            var outline = At(At(rows, "turnOutline") as Dictionary<string, object>, "val") as Dictionary<string, object>;
+            var turns = At(outline, "turns") as IEnumerable;
+            if (turns == null || turns is string) return;
+            foreach (object one in turns) {
+                var turn = one as Dictionary<string, object>;
+                if (turn == null) continue;
+                string asked = At(turn, "prompt") as string ?? "", answered = At(turn, "response") as string ?? "";
+                if (asked.Trim().Length > 0) c.Add("user", asked);
+                if (answered.Trim().Length > 0) c.Add("assistant", answered);
+            }
+        } catch (ArgumentException) { } catch (InvalidOperationException) { } catch (NullReferenceException) { } catch (InvalidCastException) { }
+    }
     static void ParseCodex(Collector c, Dictionary<string, object> row, string type, bool itemized) {
         var payload = At(row, "payload") as Dictionary<string, object>;
         if (payload == null) return;
@@ -331,6 +351,8 @@ public static class Transcripts {
             catch (IOException e) { failed = e; continue; }
             catch (UnauthorizedAccessException e) { failed = e; continue; }
             any = true;
+            // DSH keeps a summary of each conversation: every turn's prompt and what it answered, in one JSON document.
+            if (tool == "dsh") { ParseDsh(c, read); read = ""; }
             if (tool == "gemini" && read.TrimStart().StartsWith("{", StringComparison.Ordinal) && read.IndexOf("\"messages\"", StringComparison.Ordinal) >= 0) {
                 try {
                     var doc = reader.Deserialize<Dictionary<string, object>>(read);

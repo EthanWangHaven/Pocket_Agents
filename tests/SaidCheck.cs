@@ -105,6 +105,13 @@ public static class SaidCheck {
                 "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"部署好了\"}]}}");
             Require(Shown(TerminalAgent.Said(codex, "codex")) == "user:部署一下 | tool:shell | assistant:部署好了", "codex: " + Shown(TerminalAgent.Said(codex, "codex")));
 
+            // DeepSeek Harness (DSH) keeps its own summary of a conversation: a prompt and an answer for each turn.
+            string dsh = Write(folder, "session-dsh.json",
+                "{\"version\":7,\"record\":{\"identity\":{\"cwd\":\"D:\\\\demo\"},\"rows\":{\"turnOutline\":{\"val\":{\"turns\":["
+                + "{\"prompt\":\"第一句\",\"response\":\"第一答\"},{\"prompt\":\"第二句\",\"response\":\"第二答\"}]}}}}}");
+            Require(Shown(TerminalAgent.Said(dsh, "dsh")) == "user:第一句 | assistant:第一答 | user:第二句 | assistant:第二答", "dsh: " + Shown(TerminalAgent.Said(dsh, "dsh")));
+            Require(DshSessions.ValidSession("session-574db265-675d-40ee-9d6f-a72c2546c1d4") && !DshSessions.ValidSession("session-x") && !DshSessions.ValidSession("../x"), "a DSH conversation id");
+
             // Codex writes a conversation into a new file each time it takes it up again: the newest part holds its
             // last turns, and what both parts hold is shown once.
             string first = Write(folder, "rollout-a-0123.jsonl",
