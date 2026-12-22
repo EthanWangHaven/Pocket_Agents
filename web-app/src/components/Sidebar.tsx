@@ -714,7 +714,7 @@ export function Sidebar(p: Props) {
               title="查看和管理已有的多 AI 协作任务"
             >
               <TeamIcon />
-              <span class="nav-label">AI协作</span>
+              <span class="nav-label">多AI协作</span>
               {activeTeamCount > 0 ? (
                 <span class="nav-badge is-busy">{activeTeamCount}</span>
               ) : teamCards.length > 0 ? (
