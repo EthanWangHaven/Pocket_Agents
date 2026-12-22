@@ -280,22 +280,25 @@ export function Composer(p: Props) {
   const send = async () => {
     const submitted = text;
     const words = submitted.trim();
-    if ((!words && pictures.length === 0) || sendingRef.current || uploading || p.disabled) return;
+    const submittedPictures = pictures;
+    if ((!words && submittedPictures.length === 0) || sendingRef.current || uploading || p.disabled) return;
     sendingRef.current = true;
     setSending(true);
     setNote('');
+    // Clear immediately: desktop-app sends can take several seconds while the relay waits
+    // for the computer's receipt. Waiting for that receipt makes the box look stuck.
+    keep('');
+    setCaret(0);
+    setPictures([]);
     try {
-      await p.onSend(words, pictures);
-      // A queued follow-up resolves immediately; clear the draft even if React moved the
-      // controlled textarea value while the async send was running. Keep a different draft
-      // the person typed meanwhile.
-      const live = box.current?.value;
-      if (live === undefined || live === submitted || live === words) {
-        keep('');
-        setCaret(0);
-      }
-      setPictures((current) => current.filter((path) => !pictures.includes(path)));
+      await p.onSend(words, submittedPictures);
     } catch (err: any) {
+      const live = box.current?.value ?? '';
+      if (live === '' || live === submitted) {
+        keep(submitted);
+        setCaret(submitted.length);
+        setPictures(submittedPictures);
+      }
       setNote(err?.message || '没有发出');
     } finally {
       sendingRef.current = false;
@@ -313,16 +316,25 @@ export function Composer(p: Props) {
   };
 
   const stopAndSend = async () => {
-    const words = text.trim();
-    if ((!words && pictures.length === 0) || sendingRef.current || uploading || p.disabled || !p.onStopAndSend) return;
+    const submitted = text;
+    const words = submitted.trim();
+    const submittedPictures = pictures;
+    if ((!words && submittedPictures.length === 0) || sendingRef.current || uploading || p.disabled || !p.onStopAndSend) return;
     sendingRef.current = true;
     setSending(true);
     setNote('');
+    keep('');
+    setCaret(0);
+    setPictures([]);
     try {
-      await p.onStopAndSend(words, pictures);
-      if (box.current?.value === text) keep('');
-      setPictures((current) => current.filter((path) => !pictures.includes(path)));
+      await p.onStopAndSend(words, submittedPictures);
     } catch (err: any) {
+      const live = box.current?.value ?? '';
+      if (live === '' || live === submitted) {
+        keep(submitted);
+        setCaret(submitted.length);
+        setPictures(submittedPictures);
+      }
       setNote(err?.message || '停止并发送失败');
     } finally {
       sendingRef.current = false;
