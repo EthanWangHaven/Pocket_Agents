@@ -143,7 +143,7 @@ def main():
             until("document.querySelectorAll('.board-tile').length === 1", "thread pinned onto parallel board")
             until("!!document.querySelector('.board-tile .role-assistant .md-root hr')", "formatted board reply")
             browser.picture(out / "board.png")
-            press(".side-nav .nav-item", "总览")
+            press(".side-nav .nav-item", "对话总览")
             until("!!document.querySelector('.home-kpi-strip')", "returned to overview from sidebar nav")
             home_geom = value("(() => { const kpis = Array.from(document.querySelectorAll('.home-kpi-strip .kpi-val')).map(n => n.textContent); const cards = Array.from(document.querySelectorAll('.home-grid .home-card')).map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }); const earlier = Array.from(document.querySelectorAll('.home-list-row .hl-title')).map(n => n.textContent); const stripes = [...document.querySelectorAll('.th-row, .home-card')].filter(n => getComputedStyle(n, '::before').content !== 'none').length; return { kpis, cards, earlier, stripes }; })()")
             assert home_geom["kpis"] == ["0", "0", "0", "2", "3"], home_geom
@@ -181,7 +181,7 @@ def main():
             assert on_top(".resume-thread")
             value("window.resumeTitle = document.querySelector('.resume-thread strong').textContent; document.querySelector('.resume-thread').click()")
             until("document.querySelector('.head-title')?.textContent.includes(resumeTitle)", "resume the displayed conversation")
-            press(".side-nav .nav-item", "总览")
+            press(".side-nav .nav-item", "对话总览")
             until("!!document.querySelector('.home-kpi-strip')", "back from resumed conversation")
             # Multi-select batch mode right in Overview
             press(".home-head-acts button", "多选")
@@ -195,7 +195,7 @@ def main():
             press(".home-batch-bar button", "完成")
             until("!document.querySelector('.home-batch-bar')", "exited multi-select mode")
             # Schedule creation & management directly in Overview
-            press(".home-task-bar button", "定时与接力")
+            press(".side-nav .nav-item", "定时接力")
             until("!!document.querySelector('.home-sec h2') && document.querySelector('.home-sec h2').textContent.includes('定时提问')", "schedules tab opened")
             press(".home-sec-head button", "新建定时")
             until("!!document.querySelector('.dlg textarea')", "schedule creation dialog")
@@ -203,7 +203,7 @@ def main():
             press(".dlg-foot button", "保存")
             until("!document.querySelector('.dlg') && document.querySelectorAll('.auto-grid .auto-card').length === 1", "created schedule card visible")
             browser.picture(out / "schedules.png")
-            press(".home-task-bar button", "全部概览")
+            press(".side-nav .nav-item", "对话总览")
             until("document.querySelectorAll('.home-grid .home-card').length === 2", "back to overview")
             press(".side-foot button", "设置")
             until("document.querySelectorAll('.quota-bar').length >= 4", "account quota windows")

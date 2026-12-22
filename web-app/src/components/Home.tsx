@@ -754,14 +754,6 @@ export function Home({
               )}
             </header>
 
-            {hasTasks && view !== 'history' && (
-              <nav class="home-task-bar" aria-label="任务类型">
-                <button type="button" class={`task-tab${view === 'all' ? ' on' : ''}`} aria-pressed={view === 'all'} onClick={() => onView('all')}>全部概览</button>
-                {hasTeams && <button type="button" class={`task-tab${view === 'teams' ? ' on' : ''}`} aria-pressed={view === 'teams'} onClick={() => onView('teams')}>多 AI 协作</button>}
-                {(hasWork || hasChains) && <button type="button" class={`task-tab${view === 'schedules' || view === 'chains' ? ' on' : ''}`} aria-pressed={view === 'schedules' || view === 'chains'} onClick={() => onView(hasWork ? 'schedules' : 'chains')}>定时与接力</button>}
-              </nav>
-            )}
-
             {!online ? (
               <div class="home-offline" role="status">
                 {connected ? '电脑已离线' : '正在重新连接电脑'}，连接恢复后将自动更新对话和任务。
