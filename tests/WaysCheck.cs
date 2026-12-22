@@ -71,9 +71,10 @@ public static class WaysCheck {
 
         // ---- Codex's desktop app without a working channel (unready or another version): hooks only, never the queue
         Is("codex app without channel, at work", Ways.Of(In("codex", D, true, false), Hooked("busy"), null), H, "", "", "", "busy", "say", "");
-        Is("codex app without channel, idle", Ways.Of(In("codex", D, true, false), Hooked("idle"), null), "", "", "", "", "idle", "", "");
-        Is("codex app without channel, untold", Ways.Of(In("codex", D, true, false), null, null), "", "", "", "", "idle", "null", "");
-        Require(Ways.Of(In("codex", D, true, false), Hooked("idle"), null).Why["say"].Contains("无需先添加项目") && !Ways.Of(In("codex", D, true, false), Hooked("idle"), null).Woken, "Codex's desktop app is never told through Codex's queue, and explains that project membership is not the unlock");
+        Is("codex app without channel, idle", Ways.Of(In("codex", D, true, false), Hooked("idle"), null), W, "", "", "", "idle", "say", "");
+        Is("codex app without channel, untold", Ways.Of(In("codex", D, true, false), null, null), W, "", "", "", "idle", "say", "");
+        Require(Ways.Of(In("codex", D, true, false), Hooked("idle"), null).Woken, "Codex's desktop app uses the shared queue when the native channel is absent");
+        Require(Ways.Of(In("codex", D, true, false), null, Channel(false, false, "")).Say == "", "an existing but unready native channel is not bypassed by the queue");
         Is("codex app outside a project, native channel ready", Ways.Of(Outside("codex", D, false), null, Channel(true, false, "")), A, "", "", "", "waiting", "say", A);
         Is("claude app outside a project, idle message wake", Ways.Of(Outside("claude", "Claude 桌面版", true), null, null), W, "", "", "", "idle", "say", "");
 

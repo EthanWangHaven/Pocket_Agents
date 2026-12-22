@@ -1418,10 +1418,10 @@ the message as its box would restore it, `{"text", "context": {"workspaceRoots",
 "collaborationMode"}}`; its answer names the running turn), and `stop` when one active turn is identified. While the
 conversation shows a request of its own (`requests` in its state, or flags on its runtime status) the channel
 takes no message, and `say` goes by the hooks where they tell of it (`ways.say: "hook"`). `turn` names that execution. Cached capabilities expire after 15 seconds;
-every mutation opens a fresh connection and checks ownership and the discovered working folder again. Expired or incompatible
-connections do not fall back to a second backend or Codex queue. What they fall back on is the tool's hooks, which
-run in the application's own process: a message left for a conversation at work is handed to it when it stops.
-A conversation of the desktop app that sits idle, without the application's channel, cannot be told.
+every mutation opens a fresh connection and checks ownership and the discovered working folder again. When the native channel is unavailable, the Windows agent can use Codex's shared queue
+(`codex queue`) for an idle desktop conversation; the desktop app's app-server consumes the shared queue item.
+When a native channel is present but not ready, the agent waits for it rather than racing it with the queue.
+Hooks remain the route while a conversation is at work or waiting for a confirmation.
 
 The embedded reader sends `POST /api/conversation`:
 
@@ -1440,8 +1440,7 @@ provide a permission request continue to use `session_answer`; native approvals 
 On the Windows installation of Codex `26.1117.4957.0`, the legacy `codex-ipc` pipe was absent.
 The Windows agent checks the pipe before connecting. Opening the composer remains a separate
 capability. An available hook can accept a follow-up or hold a stopped conversation for input.
-Otherwise the phone shows how to continue on the computer or open a copy. `codex queue` is
-reserved for the command-line route.
+Otherwise the phone shows how to continue on the computer or open a copy. `codex queue` is used for the command-line route and, when the native desktop channel is absent, as the desktop queue fallback.
 
 Claude Code can publish a live owner record before writing its first transcript. The Windows
 agent uses `ClaudeSessions.LiveSessions` for both registered projects and eligible external

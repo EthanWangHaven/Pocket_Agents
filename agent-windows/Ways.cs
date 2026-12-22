@@ -77,14 +77,16 @@ public sealed class Ways {
             ways.channel = App;
         }
         bool busy = ways.Status == "busy";
-        ways.Told = known != null || channel != null || (s.Wakes && !desktop);
+        ways.Told = known != null || channel != null || s.Wakes;
 
         // ---- saying something to it
         string toolLabel = s.Tool == "codex" ? "Codex 命令行" : Tool.LabelOf(s.Tool);
+        // Codex's own shared queue can also wake an idle desktop conversation when the native channel is absent.
+        // When a native channel is present but not ready, keep waiting for it instead of racing it with the queue.
+        bool queueCanWake = s.Wakes && !asks && (!desktop || (s.Tool == "codex" && channel == null));
         if (channel != null && (channel.Ready || channel.Takes) && !asks) ways.Say = App;
         else if (known != null && known.Sayable) ways.Say = Hook;
-        // (never Codex's queue for its desktop app: the queue is another program's, which would write to a conversation the app has)
-        else if (s.Wakes && !desktop && !asks) ways.Say = Wake;
+        else if (queueCanWake) ways.Say = Wake;
         else ways.Why["say"] = channel != null ? "Codex 桌面版还没有就绪：等它当前的执行或电脑上的确认结束后再发"
             : desktop ? "暂时无法连接 Codex 原对话。可在电脑上发送，或开启「停下等待」后从手机发送。也可在手机上新开副本继续，无需先添加项目"
             : agy ? (known == null ? AgyBefore : "Antigravity CLI 停下后只能在电脑上输入；它执行时发的消息会在它下一次思考前交给它")
