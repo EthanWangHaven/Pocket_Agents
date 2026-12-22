@@ -16,7 +16,7 @@ const bundled = await esbuild.build({
 });
 const code = bundled.outputFiles[0].text;
 const mod = await import('data:text/javascript;base64,' + Buffer.from(code, 'utf8').toString('base64'));
-const { buildThreads, canRestart, loadSeen, saveSeen, DONE_MAX_AGE_MS } = mod;
+const { buildThreads, canRestart, canSteerWhileBusy, loadSeen, saveSeen, DONE_MAX_AGE_MS } = mod;
 
 const NOW = 1_750_000_000_000;
 const device = {
@@ -26,6 +26,15 @@ const device = {
   workspaces: ['alpha', 'beta'],
   tools: ['claude', 'codex'],
 };
+
+// 0. Structured chats that take a message into the running turn must stay direct; ACP chats queue.
+{
+  assert.equal(canSteerWhileBusy({ runtime: 'chat', tool: 'claude' }), true, 'Claude Code steers in-turn');
+  assert.equal(canSteerWhileBusy({ runtime: 'chat', tool: 'codex' }), true, 'Codex steers in-turn');
+  assert.equal(canSteerWhileBusy({ runtime: 'chat', tool: 'pi' }), true, 'Pi steers in-turn');
+  assert.equal(canSteerWhileBusy({ runtime: 'chat', tool: 'agy' }), false, 'ACP tools queue');
+  assert.equal(canSteerWhileBusy({ runtime: 'idle', tool: 'claude' }), false, 'only a running chat steers');
+}
 
 // 1. Retained idle Codex Desktop sessions (now: false, status: 'waiting') must never flood "已完成" on fresh login.
 {

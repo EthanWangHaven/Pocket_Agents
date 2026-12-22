@@ -32,6 +32,13 @@ export function isChatTool(tool: string, features?: readonly string[]): boolean 
   return features.includes('chat') && features.includes(req);
 }
 
+/** Tools whose structured chat takes a message into the running turn instead of waiting for it to end. */
+export const STEERABLE_CHAT_TOOLS = new Set(['claude', 'codex', 'pi']);
+
+export function canSteerWhileBusy(t: Pick<Thread, 'runtime' | 'tool'>): boolean {
+  return t.runtime === 'chat' && STEERABLE_CHAT_TOOLS.has(t.tool);
+}
+
 export type Runtime = 'chat' | 'screen' | 'elsewhere' | 'idle';
 export type Needs = 'confirm' | 'failed' | 'done' | null;
 export type ThreadBucket = 'attention' | 'running' | 'open' | 'saved';

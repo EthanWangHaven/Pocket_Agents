@@ -68,6 +68,8 @@ interface Props {
   canStop: boolean;
   /** True when submitting appends to the local pending batch instead of firing a separate turn now. */
   queueMode?: boolean;
+  /** True when this tool takes a message into the turn that is running now. */
+  steerMode?: boolean;
   /** True while a stop request is in flight: new input dispatches right after stop. */
   stopping?: boolean;
   disabled?: string;
@@ -316,19 +318,23 @@ export function Composer(p: Props) {
   };
 
   const canSteerNow = Boolean(p.busy && p.canStop && p.onStopAndSend && hasDraft);
-  const shortHint = uploading ? '上传中…' : p.stopping ? '已请求停止' : p.queueMode
-    ? '本轮结束后发送' : p.busy ? '可以继续补充' : '';
+  const shortHint = uploading ? '上传中…' : p.stopping ? '已请求停止' : p.steerMode
+    ? '直接并入当前执行' : p.queueMode ? '本轮结束后发送' : p.busy ? '可以继续补充' : '';
   const hintText = uploading
     ? '正在上传附件…'
     : p.stopping
       ? '已请求停止 · 现在发送将立即执行新指令'
-      : canSteerNow
-        ? 'Enter 加入待发 · Ctrl+Enter 停止并发送'
-        : p.queueMode
-          ? 'Enter 加入待发（本轮结束后合并一次发出）'
-          : p.busy
-            ? '可以继续补充'
-            : 'Enter 发送 · Shift+Enter 换行 · Ctrl+S 暂存';
+      : p.steerMode
+        ? canSteerNow
+          ? 'Enter 直接插话 · Ctrl+Enter 停止并发送'
+          : 'Enter 直接发送（并入当前执行）'
+        : canSteerNow
+          ? 'Enter 加入待发 · Ctrl+Enter 停止并发送'
+          : p.queueMode
+            ? 'Enter 加入待发（本轮结束后合并一次发出）'
+            : p.busy
+              ? '可以继续补充'
+              : 'Enter 发送 · Shift+Enter 换行 · Ctrl+S 暂存';
 
   return (
     <form

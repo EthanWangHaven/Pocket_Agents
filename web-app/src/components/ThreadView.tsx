@@ -4,7 +4,7 @@ import { terminalEmbedUrl } from '../runtime/api';
 import { chatOutbox, usePending } from '../runtime/chatOutbox';
 import { buildConversationOutline } from '../runtime/composerHelpers';
 import { normalizeMs } from '../runtime/time';
-import { canAutoTakeOver, canReopen, canRestart, canSay, canStop, canTakeOver, type Thread } from '../runtime/threads';
+import { canAutoTakeOver, canReopen, canRestart, canSay, canSteerWhileBusy, canStop, canTakeOver, type Thread } from '../runtime/threads';
 import { useConversation } from '../runtime/useConversation';
 import { modalOpen } from '../runtime/useModal';
 import { consoleDraftStore } from '../runtime/uiPrimitives';
@@ -324,7 +324,9 @@ export function ThreadView(p: Props) {
 
   const composerDisabled = !say.ok && !autoTakeOver ? say.why : '';
   const canStopChat = stop.ok || t.runtime === 'chat';
-  const queueMode = t.runtime === 'chat' && (working || phase === 'starting') && !stoppingNow;
+  // Claude Code / Codex / Pi accept a message while a turn runs; ACP tools can only take it after this turn ends.
+  const steerWhileBusy = canSteerWhileBusy(t) && (working || phase === 'starting') && !stoppingNow;
+  const queueMode = t.runtime === 'chat' && (working || phase === 'starting') && !stoppingNow && !steerWhileBusy;
 
   const stopIgnoringIdle = async () => {
     try {
@@ -939,6 +941,7 @@ export function ThreadView(p: Props) {
             busy={working}
             canStop={canStopChat}
             queueMode={queueMode && !pendingSwitch}
+            steerMode={steerWhileBusy && !pendingSwitch}
             stopping={stoppingNow}
             disabled={phase === 'confirm' ? '先回答它的确认请求' : composerDisabled}
             insert={composerInsert}
@@ -958,7 +961,7 @@ export function ThreadView(p: Props) {
                 return;
               }
               if (t.runtime === 'chat' && t.terminal) {
-                if ((working || phase === 'starting') && !stoppingNow) {
+                if ((working || phase === 'starting') && !stoppingNow && !steerWhileBusy) {
                   chatOutbox.enqueue(t.terminal.id, text, pictures);
                   return;
                 }

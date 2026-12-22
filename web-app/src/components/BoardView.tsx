@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import * as act from '../runtime/actions';
 import { chatOutbox } from '../runtime/chatOutbox';
 import { formatRelativeTime, normalizeMs } from '../runtime/time';
-import { canSay, canStop, runtimeLabel, type Thread, type ThreadModel } from '../runtime/threads';
+import { canSay, canSteerWhileBusy, canStop, runtimeLabel, type Thread, type ThreadModel } from '../runtime/threads';
 import { useConversation } from '../runtime/useConversation';
 import { toolBadgeStyle, toolLabel, toolMeta } from '../runtime/types';
 import { RunStatus } from './RunStatus';
@@ -307,7 +307,7 @@ function BoardTile({
     setSending(true);
     try {
       if (t.runtime === 'chat' && t.terminal) {
-        if (working) {
+        if (working && !canSteerWhileBusy(t)) {
           chatOutbox.enqueue(t.terminal.id, text, []);
           onToast?.(`已加入“${t.title}”的待发队列`);
         } else {
@@ -447,13 +447,13 @@ function BoardTile({
                 : !say.ok
                   ? say.why || '当前不可直接发送'
                   : working
-                    ? '补充要求（Enter 加入待发）…'
+                    ? canSteerWhileBusy(t) ? '补充要求（Enter 直接发送）…' : '补充要求（Enter 加入待发）…'
                     : '快速发送一条指令…'
             }
             onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
           />
           <button type="submit" class="btn primary small" disabled={!draft.trim() || sending || !say.ok || phase === 'confirm'}>
-            {working ? '待发' : '发送'}
+            {working && !canSteerWhileBusy(t) ? '待发' : '发送'}
           </button>
         </form>
       )}

@@ -352,37 +352,28 @@ def main():
             value("document.querySelector('.composer .tool-switch-btn').click()")
             until("Array.from(document.querySelectorAll('.tool-switch-pop .tsp-note')).some(n => n.textContent.includes('这一轮结束'))", "why the model waits")
             value("document.querySelector('.composer .tool-switch-btn').click()")
-            compose("随后检查第二项", "加入待发")
-            compose("顺便核对第三项", "加入待发")
-            compose("临时误发", "加入待发")
-            until("document.querySelectorAll('.pending-list li').length === 3 && document.querySelector('.pending-panel')?.textContent.includes('合并一次发出')", "three stacked pending messages")
-            value("Array.from(document.querySelectorAll('.pending-list li')).find(li => li.textContent.includes('临时误发')).querySelector('.pending-del').click()")
-            until("document.querySelectorAll('.pending-list li').length === 2", "removed mistaken pending message")
+            # Claude Code takes a follow-up into the running turn: direct send, not a pending batch.
+            compose("随后检查第二项")
+            until("document.querySelector('.pending-panel')?.textContent.includes('随后检查第二项') && document.querySelector('.pending-panel')?.textContent.includes('已提交') && document.querySelector('.hint-keys')?.textContent.includes('直接')", "follow-up accepted into running turn")
+            browser.picture(out / "steering.png")
             value("Array.from(document.querySelectorAll('.proj .th-row')).find(n=>n.textContent.includes('补充单元测试')).click()")
-            until("document.querySelector('.head-title')?.textContent === '补充单元测试' && !document.querySelector('.pending-panel')", "another conversation has its own status")
-            assert value("RemoteAiConsoleIdle()") == "busy", "a queue in another thread must keep running"
+            until("document.querySelector('.head-title')?.textContent === '补充单元测试'", "another conversation has its own status")
             value("Array.from(document.querySelectorAll('.proj .th-row')).find(n=>n.textContent.includes('结算页')).click()")
-            until("document.querySelectorAll('.pending-list li').length === 2 && document.querySelector('.pending-panel')?.textContent.includes('随后检查第二项') && document.querySelector('.pending-panel')?.textContent.includes('顺便核对第三项') && !!document.querySelector('[role=timer]')", "pending batch and timer restored")
-            browser.picture(out / "pending.png")
-            press(".pending-head button", "停止并合并发送")
-            until("!document.querySelector('.pending-panel') && Array.from(document.querySelectorAll('.tl-item')).some(n => n.textContent.includes('随后检查第二项') && n.textContent.includes('顺便核对第三项'))", "merged batch sent as one user message after stop")
+            until("document.querySelector('.pending-panel')?.textContent.includes('随后检查第二项') && !!document.querySelector('[role=timer]')", "direct follow-up and timer restored")
+            value("document.querySelector('.composer .round-btn.stop').click()")
+            until("document.querySelector('.ask-card') && Array.from(document.querySelectorAll('.tl-item')).some(n => n.textContent.includes('随后检查第二项'))", "direct follow-up runs after stopping")
             press(".ask-card button", "允许")
-            until("document.querySelector('.run-status')?.textContent === '等待消息' && !document.querySelector('[role=timer]')", "the clock stops")
+            until("document.querySelector('.run-status')?.textContent === '等待消息' && !document.querySelector('[role=timer]') && !document.querySelector('.pending-panel')", "direct follow-up finished")
 
-            # Stop a running turn and immediately dispatch a new instruction while pausing any old queued items.
+            # Stop a running turn and immediately dispatch a new instruction.
             compose("慢一点再跑")
             until("document.querySelector('.run-status')?.textContent.includes('等待确认')", "second slow confirmation")
             press(".ask-card button", "允许")
             until("!!document.querySelector('[role=timer]')", "second slow running")
-            compose("待会再做的旧项", "加入待发")
-            until("document.querySelector('.pending-panel')?.textContent.includes('待会再做的旧项')", "old pending queued")
             compose("先改这个紧急项", "停止并发送")
-            until("!!document.querySelector('.pending-group.is-paused') && Array.from(document.querySelectorAll('.tl-item')).some(n => n.textContent.includes('先改这个紧急项'))", "stopped and ran new instruction while pausing old queue")
+            until("Array.from(document.querySelectorAll('.tl-item')).some(n => n.textContent.includes('先改这个紧急项'))", "stopped and ran new instruction")
             press(".ask-card button", "允许")
             until("document.querySelector('.run-status')?.textContent === '等待消息' && !document.querySelector('[role=timer]')", "finished emergency instruction")
-            assert value("RemoteAiConsoleIdle()") == "keep", "paused messages survive tray close"
-            press(".pending-group.is-paused button", "清空")
-            until("!document.querySelector('.pending-panel')", "cleared paused queue")
 
             # ---- the same conversation on its tool's own screen, and back: one terminal at a time, the same conversation
             press(".thread-head .seg button", "终端")
