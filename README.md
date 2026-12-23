@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/images/hero.png" alt="Pocket Agents：手机上的工作台、对话窗口和新对话页" width="100%">
-
 # Pocket Agents
 
 **在手机上接着用电脑里的 Claude Code、Codex、DeepSeek Harness 和其他 AI 编程工具。**
