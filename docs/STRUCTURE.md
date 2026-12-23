@@ -37,8 +37,8 @@ Pocket Agents 的电脑端（PC）和手机端（Mobile）在同一个仓库里�
 
 | 端 | 文件 | 怎么来 |
 | --- | --- | --- |
-| 电脑端（Windows） | `RemoteCli-Setup-<版本>.exe` | `python tools/package_windows.py`（电脑端程序 + 内置 Python 中继 + 页面） |
-| 手机端（Android） | `RemoteCli-Android.apk` | `android/build.ps1` 或 `android/build.sh` |
+| 电脑端（Windows） | `Pocket-Agents-Setup-<版本>.exe` | `python tools/package_windows.py`（电脑端程序 + 内置 Python 中继 + 页面） |
+| 手机端（Android） | `Pocket-Agents-Android.apk` | `android/build.ps1` 或 `android/build.sh` |
 
 版本号同步维护在这些文件：`agent-windows/RemoteCliApp.cs`、`agent-windows/Setup.cs`、`relay/server.py`、`tools/package_windows.py`、`android/AndroidManifest.xml`、`ios/project.yml`。
 
@@ -48,10 +48,10 @@ Pocket Agents 的电脑端（PC）和手机端（Mobile）在同一个仓库里�
 # 电脑总控台前端（输出到 web/console/）
 npm --prefix web-app run build
 
-# 电脑端 Windows 安装包（输出到 dist/RemoteCli-Setup-<版本>.exe）
+# 电脑端 Windows 安装包（输出到 dist/Pocket-Agents-Setup-<版本>.exe）
 python tools/package_windows.py
 
-# 手机端 Android APK（输出到 dist/RemoteCli-Android.apk）
+# 手机端 Android APK（输出到 dist/Pocket-Agents-Android.apk）
 #   Windows：需要 JDK 11+、Android SDK（build-tools 36.0.0、platforms/android-36）与签名密钥
 powershell -File android/build.ps1
 #   Linux / macOS：同样需要 JAVA_HOME、ANDROID_HOME 与 ~/.remote-cli-signing 下的签名密钥

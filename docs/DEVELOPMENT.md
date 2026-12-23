@@ -14,7 +14,7 @@
 
 终端交互采用与探针项目实时面板相同的原则：交互时推迟装饰计算，同一帧合并重复状态检查，已建立的增量传输继续复用。`follow()` 合并滚动和输出完成触发的重复检查；终端完成绘制时取消待执行检查，立即更新状态，再复制滚动图层，保证提示行与画面一致。终端输出与输入不做丢弃、缓存替代或按最新值覆盖。性能测量与浏览器触控回归入口为 `python tests/pond_performance_check.py <chrome.exe> <输出目录>`。
 
-Android 构建同时把 `web/` 打进 APK，`EmbeddedPages` 按 `PageAssets` 解析结果提供页面，数据仍走原中转。运行 `python tests/android_pages_check.py --jdk <JDK目录> --apk dist/RemoteCli-Android.apk --output <输出目录>` 核对打包内容与地址边界；给 `pond_ui_check.py` 追加 APK 路径可检查 APK 内页面在公共中转路径下的主题菜单和 App 外观同步。
+Android 构建同时把 `web/` 打进 APK，`EmbeddedPages` 按 `PageAssets` 解析结果提供页面，数据仍走原中转。运行 `python tests/android_pages_check.py --jdk <JDK目录> --apk dist/Pocket-Agents-Android.apk --output <输出目录>` 核对打包内容与地址边界；给 `pond_ui_check.py` 追加 APK 路径可检查 APK 内页面在公共中转路径下的主题菜单和 App 外观同步。
 
 会话窗口沿用现有主题，手机端保持全宽，宽屏正文居中限宽。输入与发送按钮共用一个容器，送达状态附在对应消息下，正式记录出现后按同文消息的出现次数移除临时气泡；即使发送回执晚于正文、后续轮询返回 `same`，也不保留重复消息。`tests/desktop_ui_check.py` 覆盖即时回显、相同提示词多次发送、回执查询和滚动；`tests/tabs_ui_check.py` 覆盖大量手机空闲会话下的电脑对话排序。
 
@@ -126,7 +126,7 @@ python tests\restart_check.py                          # 电脑端和中转重�
 python tests\move_check.py                             # 电脑端换到另一个中转再换回：终端、名字、画面和已结束的终端都跟着，不留下假的运行中终端
 python tests\history_check.py                          # 电脑端保留已交给中转的输出，中转缺少时从缺的地方再给一遍
 chrome --headless=new --window-size=1480,520 --screenshot=skins.png tests\skin_code_check.html   # 各外观下代码、diff 和 16 色的显示
-python tests\setup_check.py dist\RemoteCli-Setup-x.y.z.exe      # 安装程序，沙盒方式，不碰已有安装
+python tests\setup_check.py dist\Pocket-Agents-Setup-x.y.z.exe      # 安装程序，沙盒方式，不碰已有安装
 python tests\tools_ui_check.py <chrome.exe> <输出文件夹>   # 六种工具的启动按钮、新工具终端与 Ctrl+P 输入，手机和桌面布局
 python tests\menus_ui_check.py <chrome.exe> <输出文件夹>   # 对话页和终端页右上角的底部面板（web/ui/sheet.js、work.js）：分步页面和返回键；把 Codex 对话交给新的 Claude Code（电脑整理的交接内容作为第一句）；按工作日的定时提问的设置和停用；外观、字号；终端菜单。真实中转，电脑由测试扮演；截图 menu-chat.png、menu-handoff.png、menu-schedule-editor.png 即 docs\images 的 menu*.png
 python tests\pages_check.py <chrome.exe> <输出文件夹>     # 用本机的中转和电脑端截取列表页和终端页；对话是编造的（tests\made_up.py），不会把本机真实的对话画进图里

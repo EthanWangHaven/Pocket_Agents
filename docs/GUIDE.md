@@ -22,7 +22,7 @@
 
 ### 第 1 步：电脑上安装并打开
 
-运行 `RemoteCli-Setup-x.y.z.exe`。安装位置可以改，点“浏览…”选别的盘或文件夹；选了已有内容的文件夹时，程序会装进里面新建的 `RemoteCli` 文件夹。
+运行 `Pocket-Agents-Setup-x.y.z.exe`。安装位置可以改，点“浏览…”选别的盘或文件夹；选了已有内容的文件夹时，程序会装进里面新建的 `RemoteCli` 文件夹。
 
 <img src="images/setup.png" alt="安装程序：选择安装位置" width="420">
 
@@ -64,7 +64,7 @@
 
 ### 第 4 步：手机上安装 App 并扫码
 
-1. Android 安装 `RemoteCli-Android.apk`。iPhone 需要 iOS 16 或以上版本，使用 AltStore、SideStore 等工具给 `RemoteCli-iOS.ipa` 签名后安装。
+1. Android 安装 `Pocket-Agents-Android.apk`。iPhone 需要 iOS 16 或以上版本，使用 AltStore、SideStore 等工具给 `Pocket-Agents-iOS.ipa` 签名后安装。
 2. Android 点“扫码添加电脑”，iPhone 点“扫码连接电脑”。第一次会询问相机权限，允许后对准电脑窗口里的二维码，识别到就自动连上。
 3. 不想给相机权限或扫不了时，点“手动输入地址”，把电脑窗口里的“地址”和“密码”填进去。用手机系统相机扫那个二维码也可以，会跳回 App。
 

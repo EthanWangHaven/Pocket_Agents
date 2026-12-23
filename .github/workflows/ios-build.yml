@@ -14,7 +14,7 @@ on:
 jobs:
   build-ios:
     runs-on: macos-15
-    name: Build RemoteCli-iOS.ipa (unsigned for AltStore/SideStore/TrollStore/Xcode)
+    name: Build Pocket-Agents-iOS.ipa (unsigned for AltStore/SideStore/TrollStore/Xcode)
     steps:
       - uses: actions/checkout@v4
 
@@ -41,20 +41,20 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
-      - name: Package RemoteCli-iOS.ipa
+      - name: Package Pocket-Agents-iOS.ipa
         run: |
           set -euo pipefail
           APP_PATH="ios/build/Build/Products/Release-iphoneos/RemoteCli.app"
           test -d "$APP_PATH"
           mkdir -p dist ios/ipa-stage/Payload
           cp -R "$APP_PATH" ios/ipa-stage/Payload/RemoteCli.app
-          (cd ios/ipa-stage && zip -qry ../../dist/RemoteCli-iOS.ipa Payload)
-          ls -lh dist/RemoteCli-iOS.ipa
-          shasum -a 256 dist/RemoteCli-iOS.ipa
+          (cd ios/ipa-stage && zip -qry ../../dist/Pocket-Agents-iOS.ipa Payload)
+          ls -lh dist/Pocket-Agents-iOS.ipa
+          shasum -a 256 dist/Pocket-Agents-iOS.ipa
 
-      - name: Upload RemoteCli-iOS.ipa artifact
+      - name: Upload Pocket-Agents-iOS.ipa artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RemoteCli-iOS-ipa
-          path: dist/RemoteCli-iOS.ipa
+          name: Pocket-Agents-iOS-ipa
+          path: dist/Pocket-Agents-iOS.ipa
           if-no-files-found: error

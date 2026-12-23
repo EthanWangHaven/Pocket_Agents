@@ -41,7 +41,8 @@ public static class AutoUpdater {
         foreach (string name in Repositories) if ((url ?? "").StartsWith("https://github.com/" + name + "/releases/download/", StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
-    const string AssetPrefix = "RemoteCli-Setup-";
+    const string AssetPrefix = "Pocket-Agents-Setup-";
+    static readonly string[] AssetPrefixes = { AssetPrefix, "RemoteCli-Setup-" };
     public static bool Newer(string latest, string current) {
         Version a, b;
         return Version.TryParse(latest.TrimStart('v'), out a) && Version.TryParse(current.TrimStart('v'), out b) && a > b;
@@ -99,7 +100,11 @@ public static class AutoUpdater {
     static ReleaseUpdate Installer(Dictionary<string, object> release, string version) {
         foreach (var raw in Field(release, "assets") as object[] ?? new object[0]) {
             var asset = raw as Dictionary<string, object>;
-            if (asset == null || !String.Equals(Convert.ToString(Field(asset, "name")), AssetPrefix + version + ".exe", StringComparison.OrdinalIgnoreCase)) continue;
+            if (asset == null) continue;
+            string name = Convert.ToString(Field(asset, "name"));
+            bool named = false;
+            foreach (string prefix in AssetPrefixes) if (String.Equals(name, prefix + version + ".exe", StringComparison.OrdinalIgnoreCase)) named = true;
+            if (!named) continue;
             string url = Convert.ToString(Field(asset, "browser_download_url"));
             if (!Ours(url)) throw new InvalidDataException("发布文件地址无效");
             string digest = Convert.ToString(Field(asset, "digest") ?? "");
@@ -125,7 +130,7 @@ public static class AutoUpdater {
     /// Installers of earlier updates are of no further use once a newer one is downloaded and checked; each is
     /// about 10 MB, and they were kept for every version before.
     public static void Prune(string directory, string keep) {
-        foreach (string old in Directory.GetFiles(directory, AssetPrefix + "*.exe")) {
+        foreach (string prefix in AssetPrefixes) foreach (string old in Directory.GetFiles(directory, prefix + "*.exe")) {
             if (String.Equals(Path.GetFullPath(old), Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase)) continue;
             try { File.Delete(old); } catch (IOException) { } catch (UnauthorizedAccessException) { }     // (one still running: the next time)
         }

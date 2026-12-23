@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds dist/RemoteCli-Android.apk with the Android command-line tools only (no Gradle), on Linux or macOS.
+# Builds dist/Pocket-Agents-Android.apk with the Android command-line tools only (no Gradle), on Linux or macOS.
 # Needs a JDK 11+, an Android SDK with build-tools 36.0.0 and platforms/android-36, and a signing key kept
 # outside the repository (by default ~/.remote-cli-signing/signing.p12 and signing-password.txt): an app signed
 # with another key cannot be installed over this one.
@@ -105,7 +105,7 @@ PY
 aligned="$build/aligned.apk"
 run "$build_tools/zipalign" -f -p 4 "$unsigned" "$aligned"
 
-apk="$output/RemoteCli-Android.apk"
+apk="$output/Pocket-Agents-Android.apk"
 export REMOTECLI_SIGN_PASSWORD="$(tr -d '\r\n' < "$password_file")"
 run "$java" -jar "$build_tools/lib/apksigner.jar" sign --ks "$key_file" --ks-key-alias remotecli \
     --ks-pass env:REMOTECLI_SIGN_PASSWORD --out "$apk" "$aligned"
@@ -113,4 +113,4 @@ run "$java" -jar "$build_tools/lib/apksigner.jar" verify "$apk"
 run "$build_tools/zipalign" -c 4 "$apk"
 rm -f "$apk.idsig"
 
-echo "RemoteCli-Android.apk  $(wc -c < "$apk") bytes  sha256 $(sha256sum "$apk" | cut -d' ' -f1)"
+echo "Pocket-Agents-Android.apk  $(wc -c < "$apk") bytes  sha256 $(sha256sum "$apk" | cut -d' ' -f1)"

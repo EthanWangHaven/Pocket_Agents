@@ -4,7 +4,7 @@ param(
     [string]$SecretDir = (Join-Path $HOME '.remote-cli-signing'),
     [switch]$CreateSigningKey
 )
-# Builds dist/RemoteCli-Android.apk with the Android command-line tools only (no Gradle).
+# Builds dist/Pocket-Agents-Android.apk with the Android command-line tools only (no Gradle).
 # Needs a JDK 11+ and an Android SDK with build-tools 36.0.0 and platforms/android-36.
 # The signing key is created on first use in $SecretDir, outside the repository. Keep it: an app signed with
 # another key cannot be installed over this one.
@@ -89,11 +89,11 @@ try {
     if (!(Test-Path -LiteralPath $keyFile)) {
         Invoke-Tool (Join-Path $Jdk 'bin/keytool.exe') @('-genkeypair', '-keystore', $keyFile, '-storetype', 'PKCS12', '-alias', 'remotecli', '-keyalg', 'RSA', '-keysize', '3072', '-validity', '10000', '-dname', 'CN=Remote CLI', '-storepass:env', 'REMOTECLI_SIGN_PASSWORD', '-keypass:env', 'REMOTECLI_SIGN_PASSWORD')
     }
-    $apk = Join-Path $output 'RemoteCli-Android.apk'
+    $apk = Join-Path $output 'Pocket-Agents-Android.apk'
     Invoke-Tool $java @('-jar', (Join-Path $buildTools 'lib/apksigner.jar'), 'sign', '--ks', $keyFile, '--ks-key-alias', 'remotecli', '--ks-pass', 'env:REMOTECLI_SIGN_PASSWORD', '--out', $apk, $aligned)
     Invoke-Tool $java @('-jar', (Join-Path $buildTools 'lib/apksigner.jar'), 'verify', $apk)
     Invoke-Tool (Join-Path $buildTools 'zipalign.exe') @('-c', '4', $apk)
     Remove-Item -LiteralPath ($apk + '.idsig') -ErrorAction SilentlyContinue
     $hash = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLower()
-    Write-Output ("RemoteCli-Android.apk  {0} bytes  sha256 {1}" -f (Get-Item -LiteralPath $apk).Length, $hash)
+    Write-Output ("Pocket-Agents-Android.apk  {0} bytes  sha256 {1}" -f (Get-Item -LiteralPath $apk).Length, $hash)
 } finally { $env:REMOTECLI_SIGN_PASSWORD = $previous }

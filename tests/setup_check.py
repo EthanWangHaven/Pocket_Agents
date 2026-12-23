@@ -1,7 +1,7 @@
 """The installer in its sandbox mode: a chosen folder that already holds other files, moving to another folder,
 and removal. A real installation on this computer is not touched (separate registry entry and shortcut names).
 
-    python tests/setup_check.py dist/RemoteCli-Setup-x.y.z.exe
+    python tests/setup_check.py dist/Pocket-Agents-Setup-x.y.z.exe
 """
 import os
 import subprocess

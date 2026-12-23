@@ -1,4 +1,4 @@
-"""Builds dist/RemoteCli-Setup-<version>.exe: the two programs, the relay, the app's pages and an official
+"""Builds dist/Pocket-Agents-Setup-<version>.exe: the two programs, the relay, the app's pages and an official
 embeddable Python, packed into one installer. Windows only; uses the C# compiler that ships with Windows.
 
     python tools/package_windows.py
@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "2.2.8"
+VERSION = "2.2.9"
 PYTHON = ("3.12.10", "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3")   # version, SHA-256 of the embeddable zip
 # Parts of the embeddable Python the relay and agent never load (keep _sqlite3.pyd/sqlite3.dll for ForeignSqlite).
 UNUSED = ("_msi.pyd", "_elementtree.pyd", "pyexpat.pyd", "_wmi.pyd", "_zoneinfo.pyd", "winsound.pyd",
@@ -64,7 +64,7 @@ def main():
     if not icon.is_file():
         raise SystemExit("application icon not found: " + str(icon))
     manifest = ROOT / "agent-windows" / "RemoteCli.manifest"
-    setup = dist / ("RemoteCli-Setup-%s.exe" % VERSION)
+    setup = dist / ("Pocket-Agents-Setup-%s.exe" % VERSION)
     subprocess.run([str(compiler), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001", "/win32icon:" + str(icon),
                     "/win32manifest:" + str(manifest),
                     "/resource:%s,remote-ai.ico" % icon, "/out:" + str(setup),

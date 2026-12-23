@@ -121,7 +121,7 @@ final class GithubUpdater {
         JSONArray assets = release.optJSONArray("assets");
         for (int i = 0; assets != null && i < assets.length(); i++) {
             JSONObject asset = assets.optJSONObject(i);
-            if (asset == null || !"RemoteCli-Android.apk".equals(asset.optString("name"))) continue;
+            if (asset == null || !("Pocket-Agents-Android.apk".equals(asset.optString("name")) || "RemoteCli-Android.apk".equals(asset.optString("name")))) continue;
             String url = asset.optString("browser_download_url");
             if (!ours(url)) throw new Exception("发布文件地址无效");
             String digest = asset.optString("digest", "");

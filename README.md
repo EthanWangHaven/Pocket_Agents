@@ -83,9 +83,12 @@ Windows 电脑端打开就是 Pocket Agents 总控台，侧边栏 + 工作区，
 
 <p align="center"><img src="docs/images/console-settings.png" alt="电脑总控台：设置" width="92%"></p>
 
-左下角 **设置** 里有三栏：
+<p align="center"><img src="docs/images/console-devices.png" alt="电脑总控台：设备管理与 20 种 AI 工具" width="92%"></p>
 
-- **通用**：外观主题、电脑端版本与更新、连接模式与配置参考（原来的侧边栏连接模式收纳到这里）
+左下角 **设置** 里有四栏：
+
+- **通用**：外观主题（浅色 / 深色 / 跟随系统）、界面语言（简体中文 / English）、最近对话数量、电脑端版本与更新、连接模式与配置参考（原来的侧边栏连接模式收纳到这里）
+- **手机连接**：选择局域网 / 公网隧道 / 公共中转 / 自建中转，显示手机扫码二维码与连接地址
 - **设备管理**：所有 AI 工具的安装情况；没装的点「安装」给出官方安装命令，一键复制；下方是设备信息（设备名、版本、环境编号、当前线路、在线状态）
 - **帮助**：连接、发消息、安装工具、权限确认的常见问题
 
@@ -127,9 +130,9 @@ Windows 电脑端打开就是 Pocket Agents 总控台，侧边栏 + 工作区，
 
 | 平台 | 获取 | 说明 |
 | --- | --- | --- |
-| **Windows 10 / 11（x64）** | [GitHub Releases](https://github.com/EthanWangHaven/Pocket_Agents/releases/latest) · `RemoteCli-Setup-<版本>.exe` | 一键安装，无需管理员权限；内含电脑端程序、本地中继与总控台 |
-| **Android 8.0+** | [GitHub Releases](https://github.com/EthanWangHaven/Pocket_Agents/releases/latest) · `RemoteCli-Android.apk` | 扫码添加电脑 |
-| **iOS 16+** | [GitHub Releases](https://github.com/EthanWangHaven/Pocket_Agents/releases) · `RemoteCli-iOS.ipa` | 未签名 IPA，需要 AltStore / SideStore 等工具签名安装 |
+| **Windows 10 / 11（x64）** | [GitHub Releases](https://github.com/EthanWangHaven/Pocket_Agents/releases/latest) · `Pocket-Agents-Setup-<版本>.exe` | 一键安装，无需管理员权限；内含电脑端程序、本地中继与总控台 |
+| **Android 8.0+** | [GitHub Releases](https://github.com/EthanWangHaven/Pocket_Agents/releases/latest) · `Pocket-Agents-Android.apk` | 扫码添加电脑 |
+| **iOS 16+** | [GitHub Releases](https://github.com/EthanWangHaven/Pocket_Agents/releases) · `Pocket-Agents-iOS.ipa` | 未签名 IPA，需要 AltStore / SideStore 等工具签名安装 |
 | **Linux 电脑端** | 见 [Linux 说明](docs/LINUX.md) | 后台电脑端，支持终端与文件 |
 
 > 电脑端和手机端使用同一大版本；升级时两端一起更新即可。Android 安装包使用固定签名密钥，可覆盖安装。
@@ -166,7 +169,7 @@ Windows 电脑端打开就是 Pocket Agents 总控台，侧边栏 + 工作区，
 | 手机端（Mobile） | `android/`、`ios/` | Android / iOS 手机 App 源码 |
 | 两端共用 | `web/`、`docs/`、`tests/` | 手机 App 与电脑总控台共用的内嵌页面、文档与测试 |
 
-发布物也按端区分：电脑端是 `RemoteCli-Setup-<版本>.exe`，手机端是 `RemoteCli-Android.apk`，两者一起放在每个 [Release](https://github.com/EthanWangHaven/Pocket_Agents/releases) 里。
+发布物也按端区分：电脑端是 `Pocket-Agents-Setup-<版本>.exe`，手机端是 `Pocket-Agents-Android.apk`，两者一起放在每个 [Release](https://github.com/EthanWangHaven/Pocket_Agents/releases) 里。
 
 ---
 

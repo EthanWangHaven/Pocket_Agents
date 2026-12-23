@@ -42,13 +42,13 @@ public static class InUseCheck {
         Require(AutoUpdater.Step(true, false, true) == "ask" && AutoUpdater.Step(true, false, false) == "ask", "a press in the window is answered at once, with automatic updates on too");
         Require(AutoUpdater.Step(false, false, true) == "tell" && AutoUpdater.Step(false, false, false) == "none", "by itself it looks and tells only where that is switched on, and installs nothing");
         // a release file is one of this repository, under the name it is to have or the one it had; nobody else's
-        Require(AutoUpdater.Ours("https://github.com/EthanWangHaven/Pocket_Agents/releases/download/v1.5.7/RemoteCli-Setup-1.5.7.exe") && AutoUpdater.Ours("https://github.com/EthanWangHaven/Pocket_Agents/releases/download/v1.6.0/RemoteCli-Setup-1.6.0.exe")
+        Require(AutoUpdater.Ours("https://github.com/EthanWangHaven/Pocket_Agents/releases/download/v1.5.7/Pocket-Agents-Setup-1.5.7.exe") && AutoUpdater.Ours("https://github.com/EthanWangHaven/Pocket_Agents/releases/download/v1.6.0/Pocket-Agents-Setup-1.6.0.exe")
             && !AutoUpdater.Ours("https://github.com/someone/remote-ai/releases/download/v9/RemoteCli-Setup-9.exe") && !AutoUpdater.Ours("https://example.com/EthanWangHaven/Pocket_Agents/releases/download/x") && !AutoUpdater.Ours("http://github.com/EthanWangHaven/Pocket_Agents/releases/download/x") && !AutoUpdater.Ours(null), "whose release files are taken");
         Require(AutoUpdater.Newer("v1.5.3", "1.5.2") && !AutoUpdater.Newer("v1.5.2", "1.5.2") && !AutoUpdater.Newer("1.5.1", "1.5.2") && AutoUpdater.Newer("1.10.0", "1.9.9") && !AutoUpdater.Newer("latest", "1.0.0"), "which version is newer");
         // the channel: full releases only, or pre-releases too; drafts never, and a release without the installer is passed over in a list
         Func<string, bool, bool, bool, Dictionary<string, object>> release = (tag, pre, draft, installer) => new Dictionary<string, object> {
             { "tag_name", tag }, { "prerelease", pre }, { "draft", draft }, { "assets", installer ? new object[] { new Dictionary<string, object> {
-                { "name", "RemoteCli-Setup-" + tag.TrimStart('v') + ".exe" }, { "browser_download_url", "https://github.com/EthanWangHaven/Pocket_Agents/releases/download/" + tag + "/RemoteCli-Setup-" + tag.TrimStart('v') + ".exe" }, { "digest", "sha256:AB" } } } : new object[0] } };
+                { "name", "Pocket-Agents-Setup-" + tag.TrimStart('v') + ".exe" }, { "browser_download_url", "https://github.com/EthanWangHaven/Pocket_Agents/releases/download/" + tag + "/Pocket-Agents-Setup-" + tag.TrimStart('v') + ".exe" }, { "digest", "sha256:AB" } } } : new object[0] } };
         var listed = new object[] { release("v1.13.0", false, true, true), release("v1.12.2", true, false, false), release("v1.12.1", true, false, true), release("v1.12.0", false, false, true), release("v1.11.1", false, false, true) };
         var withPre = AutoUpdater.Pick(listed, "1.11.1", true, false);
         Require(withPre != null && withPre.Version == "1.12.1" && withPre.Sha256 == "ab", "pre-releases: the newest with the installer, no draft");
@@ -74,10 +74,10 @@ public static class InUseCheck {
         // earlier installers go once a newer one is downloaded
         string updates = Path.Combine(Path.GetTempPath(), "remote-ai-updates-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(updates);
-        foreach (string name in new[] { "RemoteCli-Setup-1.10.1.exe", "RemoteCli-Setup-1.11.1.exe", "RemoteCli-Setup-1.12.0.exe", "notes.txt" }) File.WriteAllText(Path.Combine(updates, name), "x");
-        AutoUpdater.Prune(updates, Path.Combine(updates, "RemoteCli-Setup-1.12.0.exe"));
+        foreach (string name in new[] { "Pocket-Agents-Setup-1.10.1.exe", "Pocket-Agents-Setup-1.11.1.exe", "Pocket-Agents-Setup-1.12.0.exe", "RemoteCli-Setup-1.9.0.exe", "notes.txt" }) File.WriteAllText(Path.Combine(updates, name), "x");
+        AutoUpdater.Prune(updates, Path.Combine(updates, "Pocket-Agents-Setup-1.12.0.exe"));
         var left = Array.ConvertAll(Directory.GetFiles(updates), Path.GetFileName); Array.Sort(left, StringComparer.Ordinal);
-        Require(String.Join(",", left) == "RemoteCli-Setup-1.12.0.exe,notes.txt", "only the new installer and other files stay: " + String.Join(",", left));
+        Require(String.Join(",", left) == "Pocket-Agents-Setup-1.12.0.exe,notes.txt", "only the new installer and other files stay: " + String.Join(",", left));
         Directory.Delete(updates, true);
         // a message for a conversation that sits idle: what the session that hands it over is given, and what its answer means
         string address = "uds:\\\\.\\pipe\\LOCAL\\cc-msg-0123", prompt = ClaudeRelay.Prompt(address, ClaudeRelay.Framed("把结论再写短一点\n分两段"));
