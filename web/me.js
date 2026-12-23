@@ -6,9 +6,9 @@
   const page = window.RemoteCliPage, { $, el, TOOLS, api, newId } = page;
   const box = $('me'), kept = {};       // by span days: { at, stats, cached }
   const METRIC = { prompts: '提问', active: '时长', tokens: 'Token' }, WEEK = '日一二三四五六';
-  const TOOL_ORDER = ['claude', 'codex', 'agy', 'gemini', 'opencode', 'cursor', 'cline', 'kiro', 'copilot', 'pi', 'dsh'];
-  const TOOL_MONO = { claude: 'CC', codex: 'CX', agy: 'AG', gemini: 'GM', opencode: 'OC', cursor: 'CR', cline: 'CL', kiro: 'KR', copilot: 'CP', pi: 'PI', dsh: 'DS' };
-  const TOOL_SHORT = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', gemini: 'Gemini', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro', copilot: 'Copilot', pi: 'Pi', dsh: 'DSH' };
+  const TOOL_ORDER = ['claude', 'codex', 'agy', 'gemini', 'opencode', 'cursor', 'cline', 'kiro', 'copilot', 'pi', 'dsh', 'qwen', 'kimi', 'minimax', 'goose', 'kilo', 'omp', 'auggie', 'codebuddy'];
+  const TOOL_MONO = { claude: 'CC', codex: 'CX', agy: 'AG', gemini: 'GM', opencode: 'OC', cursor: 'CR', cline: 'CL', kiro: 'KR', copilot: 'CP', pi: 'PI', dsh: 'DS' , qwen: 'QW', kimi: 'KM', minimax: 'MM', goose: 'GS', kilo: 'KL', omp: 'OM', auggie: 'AU', codebuddy: 'CB' };
+  const TOOL_SHORT = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', gemini: 'Gemini', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro', copilot: 'Copilot', pi: 'Pi', dsh: 'DSH' , qwen: 'Qwen', kimi: 'Kimi', minimax: 'MiniMax', goose: 'Goose', kilo: 'Kilo', omp: 'OMP', auggie: 'Auggie', codebuddy: 'CodeBuddy' };
   let span = 7, metric = 'prompts', picked = -1, pickedHour = -1, asking = 0, tried = 0, wanted = false, failed = '', drawn = '';
   let expanded = new URLSearchParams(location.search).has('stats'), quotaAnimated = false, statsAnimated = false;
   const expandedPools = {};

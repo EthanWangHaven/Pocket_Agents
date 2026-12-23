@@ -1,18 +1,19 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useVisibleAnimation } from '../runtime/uiPrimitives';
+import { _t } from '../runtime/i18n';
 
 const labels: Record<string, string> = {
-  starting: '正在启动',
-  busy: '正在执行',
-  confirm: '等待确认',
-  idle: '等待消息',
-  ended: '已结束',
-  failed: '执行失败',
+  starting: _t("正在启动"),
+  busy: _t("正在执行"),
+  confirm: _t("等待确认"),
+  idle: _t("等待消息"),
+  ended: _t("已结束"),
+  failed: _t("执行失败"),
 };
 
 export function workingLabel(mode?: string): string {
-  if (mode === 'compacting') return '正在压缩上下文';
-  if (mode === 'monitoring') return '等待后台任务';
+  if (mode === 'compacting') return _t("正在压缩上下文");
+  if (mode === 'monitoring') return _t("等待后台任务");
   return '';
 }
 
@@ -58,7 +59,7 @@ export function RunStatus({
 
   const label = phase === 'busy'
     ? workingLabel(workingMode) || labels.busy
-    : stale && phase === 'idle' ? '久未更新' : labels[phase] || labels.idle;
+    : stale && phase === 'idle' ? _t("久未更新") : labels[phase] || labels.idle;
 
   return (
     <span ref={hostRef} class="run-status" data-anim-visible={visible ? '1' : '0'}>

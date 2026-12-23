@@ -5,6 +5,7 @@ import { toolBadgeStyle, toolLabel, toolMeta } from '../runtime/types';
 import { Composer } from './Composer';
 import { ContextMenu, type MenuState } from './ContextMenu';
 import { Dots } from './Sidebar';
+import { _t, _tt } from '../runtime/i18n';
 
 interface Team {
   id: string;
@@ -34,8 +35,8 @@ interface Props {
   onChanged: () => void;
 }
 
-const MODE: Record<string, string> = { lead: '分工', review: '写审', compare: '比稿' };
-const STATE: Record<string, string> = { running: '进行中', choose: '待选方案', paused: '已暂停', done: '已完成', stopped: '已停止', failed: '出错' };
+const MODE: Record<string, string> = { lead: _t("分工"), review: _t("写审"), compare: _t("比稿") };
+const STATE: Record<string, string> = { running: _t("进行中"), choose: _t("待选方案"), paused: _t("已暂停"), done: _t("已完成"), stopped: _t("已停止"), failed: _t("出错") };
 
 function inferTool(team: Team, role: string): string {
   const seat = team.member_sessions?.[role];
@@ -47,11 +48,11 @@ function inferTool(team: Team, role: string): string {
 }
 
 function roleName(role: string): string {
-  if (role === 'leader') return '领队';
-  if (role === 'writer') return '写';
-  if (role === 'reviewer') return '审';
+  if (role === 'leader') return _t("领队");
+  if (role === 'writer') return _t("写");
+  if (role === 'reviewer') return _t("审");
   const m = /^member-(\d)$/.exec(role);
-  return m ? `成员 ${m[1]}` : role;
+  return m ? _tt`成员 ${m[1]}` : role;
 }
 
 /** A collaboration task: what it is to do, who is in it and how far they are, and telling it more. */
@@ -67,7 +68,7 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
       if (!found) onGone();
       else setTeam(found);
     } catch (err: any) {
-      setProblem(err?.message || '读不到协作任务');
+      setProblem(err?.message || _t("读不到协作任务"));
     }
   };
 
@@ -85,11 +86,11 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
       await load();
       onChanged();
     } catch (err: any) {
-      setProblem(err?.message || '没有完成');
+      setProblem(err?.message || _t("没有完成"));
     }
   };
 
-  if (!team) return <main class="thread">{problem ? <div class="banner bad">{problem}</div> : <div class="pane-empty">正在读取协作任务…</div>}</main>;
+  if (!team) return <main class="thread">{problem ? <div class="banner bad">{problem}</div> : <div class="pane-empty">{_t("正在读取协作任务…")}</div>}</main>;
 
   const running = team.state === 'running';
   const members = Object.entries(team.members || {});
@@ -98,9 +99,9 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
     <main class="thread">
       <header class="thread-head">
         <div class="head-main">
-          <span class="tool-mark team-mark">协</span>
+          <span class="tool-mark team-mark">{_t("协")}</span>
           <h1 class="head-title" title={team.goal}>
-            {team.goal || '协作任务'}
+            {team.goal || _t("协作任务")}
           </h1>
           <span class={`chip soft st-${team.state}`}>{STATE[team.state] || team.state}</span>
         </div>
@@ -109,34 +110,31 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
           <span class="chip soft">{team.dir}</span>
           {team.rounds ? (
             <span class="chip soft">
-              第 {team.round || 1} / {team.rounds} 轮
-            </span>
+              {_t("第")}{' '}{team.round || 1} / {team.rounds} {_t("轮")}</span>
           ) : null}
         </div>
         <div class="head-actions">
           {running ? (
             <button type="button" class="btn quiet small" onClick={() => doWork('team_stop')}>
-              暂停
-            </button>
+              {_t("暂停")}</button>
           ) : team.state === 'paused' ? (
             <button type="button" class="btn quiet small" onClick={() => doWork('team_resume')}>
-              继续
-            </button>
+              {_t("继续")}</button>
           ) : null}
           <button
             type="button"
             class="icon-btn"
-            title="更多"
+            title={_t("更多")}
             onClick={(e) =>
               setMenu({
                 x: (e as MouseEvent).clientX,
                 y: (e as MouseEvent).clientY,
                 items: [
                   {
-                    label: '删除协作任务',
+                    label: _t("删除协作任务"),
                     danger: true,
-                    disabled: running ? '先暂停' : false,
-                    run: () => window.confirm('删除这个协作任务？成员的对话记录会保留。') && doWork('team_remove').then(onGone),
+                    disabled: running ? _t("先暂停") : false,
+                    run: () => window.confirm(_t("删除这个协作任务？成员的对话记录会保留。")) && doWork('team_remove').then(onGone),
                   },
                 ],
               })
@@ -152,7 +150,7 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
 
       <div class="team-body">
         <section class="team-sec">
-          <h2>成员</h2>
+          <h2>{_t("成员")}</h2>
           <div class="team-members">
             {members.map(([role, terminal]) => {
               const seat = team.member_sessions?.[role];
@@ -174,7 +172,7 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
                     <strong>{roleName(role)}</strong>
                     <span>
                       {toolLabel(tool)}
-                      {failed ? ` · ${failed}` : waiting && running ? ' · 正在做' : ''}
+                      {failed ? ` · ${failed}` : waiting && running ? _t(" · 正在做") : ''}
                     </span>
                   </span>
                 </button>
@@ -185,7 +183,7 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
 
         {team.mode === 'compare' && (team.candidates || []).length > 0 && (
           <section class="team-sec">
-            <h2>各自的方案</h2>
+            <h2>{_t("各自的方案")}</h2>
             {(team.candidates || []).map((c) => (
               <div key={c.tool} class={`candidate${team.picked === c.tool ? ' on' : ''}`}>
                 <div class="candidate-head">
@@ -196,7 +194,7 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
                   <span class="grow" />
                   {features.includes('teams-v2') && (
                     <button type="button" class="btn quiet small" disabled={team.picked === c.tool} onClick={() => doWork('team_pick', { tool: c.tool })}>
-                      {team.picked === c.tool ? '已选用' : '选用这一版'}
+                      {team.picked === c.tool ? _t("已选用") : _t("选用这一版")}
                     </button>
                   )}
                 </div>
@@ -207,7 +205,7 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
         )}
 
         <section class="team-sec">
-          <h2>进展</h2>
+          <h2>{_t("进展")}</h2>
           <ol class="team-log">
             {(team.log || [])
               .slice()
@@ -228,7 +226,7 @@ export function TeamView({ id, features, onOpenMember, onGone, onChanged }: Prop
       {features.includes('teams-v2') && (
         <Composer
           draftKey={`rcli-draft:team:${id}`}
-          placeholder={running ? '对整个协作补充要求' : '发新的要求，协作会接着做'}
+          placeholder={running ? _t("对整个协作补充要求") : _t("发新的要求，协作会接着做")}
           key={id}
           allowFiles={features.includes('file-attachments')}
           attachmentDir={features.includes('attachments') ? team.dir : ''}

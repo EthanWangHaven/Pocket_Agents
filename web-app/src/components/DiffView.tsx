@@ -16,19 +16,20 @@ import {
 import { diffPool } from '../runtime/diffPool';
 import type { ParsedDiff } from '../runtime/diffWorker';
 import type { DiffTarget } from './ChangesPanel';
+import { _t, _tt } from '../runtime/i18n';
 
 const SCOPES: Array<{ id: DiffScope; label: string; title: string }> = [
-  { id: 'working', label: '工作区', title: '未提交的工作区改动' },
-  { id: 'turn', label: '本轮', title: '相对于最近快照的本轮改动' },
-  { id: 'staged', label: '暂存区', title: '已暂存（git add）的改动' },
-  { id: 'base', label: '分支基准', title: '相对主分支的完整改动' },
+  { id: 'working', label: _t("工作区"), title: _t("未提交的工作区改动") },
+  { id: 'turn', label: _t("本轮"), title: _t("相对于最近快照的本轮改动") },
+  { id: 'staged', label: _t("暂存区"), title: _t("已暂存（git add）的改动") },
+  { id: 'base', label: _t("分支基准"), title: _t("相对主分支的完整改动") },
 ];
 
 const INTENT_LABELS: Record<ReviewNoteIntent, string> = {
-  fix: '需修复',
-  change: '需调整',
-  question: '疑问',
-  approve: '确认',
+  fix: _t("需修复"),
+  change: _t("需调整"),
+  question: _t("疑问"),
+  approve: _t("确认"),
 };
 
 interface Props {
@@ -87,7 +88,7 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
         const out = await diffPool.parse(`${project}:${worktree}:${scope}:${file.path}`, res.diff);
         if (alive) setParsed(out);
       })
-      .catch((err: any) => alive && setProblem(err?.message || '读不到这个文件的改动'));
+      .catch((err: any) => alive && setProblem(err?.message || _t("读不到这个文件的改动")));
     return () => {
       alive = false;
     };
@@ -205,11 +206,10 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
       <span class="diff-comment-loc">{formatLineLabel(c)}</span>
       <span class={`diff-note-intent intent-${c.intent || 'fix'}`}>{INTENT_LABELS[c.intent || 'fix']}</span>
       <span class="diff-comment-text">{c.body}</span>
-      {c.sentAt && <span class="diff-note-sent">已发</span>}
+      {c.sentAt && <span class="diff-note-sent">{_t("已发")}</span>}
       <button type="button" class="link-btn" onClick={() => editExistingNote(c)}>
-        改
-      </button>
-      <button type="button" class="pending-del" aria-label="删除批注" onClick={() => removeComment(c.id)}>
+        {_t("改")}</button>
+      <button type="button" class="pending-del" aria-label={_t("删除批注")} onClick={() => removeComment(c.id)}>
         ×
       </button>
     </div>
@@ -236,7 +236,7 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
         ref={draftInput}
         rows={2}
         value={draftBody}
-        placeholder="写下你的修改意见，Enter 保存（Shift+Enter 换行；按住 Shift 点行号可选多行范围）"
+        placeholder={_t("写下你的修改意见，Enter 保存（Shift+Enter 换行；按住 Shift 点行号可选多行范围）")}
         onInput={(e) => setDraftBody((e.target as HTMLTextAreaElement).value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -249,10 +249,9 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
       />
       <div class="diff-comment-acts">
         <button type="button" class="btn quiet small" onClick={() => setDraftRange(null)}>
-          取消
-        </button>
+          {_t("取消")}</button>
         <button type="button" class="primary-btn compact" disabled={!draftBody.trim()} onClick={saveComment}>
-          {draftRange?.editId ? '更新批注' : '添加批注'}
+          {draftRange?.editId ? _t("更新批注") : _t("添加批注")}
         </button>
       </div>
     </div>
@@ -270,7 +269,7 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
           <span class="del">−{parsed?.deletions ?? file.deletions}</span>
         </div>
         <div class="head-actions">
-          <div class="seg small diff-scope-seg" role="tablist" aria-label="比较范围">
+          <div class="seg small diff-scope-seg" role="tablist" aria-label={_t("比较范围")}>
             {SCOPES.map((s) => (
               <button
                 key={s.id}
@@ -286,28 +285,23 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
             ))}
           </div>
           {onSendReview && (
-            <button type="button" class="btn quiet small" onClick={() => openComment(0)} title="对整个文件添加审查批注">
-              + 文件批注
-            </button>
+            <button type="button" class="btn quiet small" onClick={() => openComment(0)} title={_t("对整个文件添加审查批注")}>
+              {_t("+ 文件批注")}</button>
           )}
           <div class="seg small">
             <button type="button" class={!split ? 'on' : ''} onClick={() => setView(false)}>
-              逐行
-            </button>
+              {_t("逐行")}</button>
             <button type="button" class={split ? 'on' : ''} onClick={() => setView(true)}>
-              并排
-            </button>
+              {_t("并排")}</button>
           </div>
           <button type="button" class="btn quiet small" onClick={onClose}>
-            关闭
-          </button>
+            {_t("关闭")}</button>
         </div>
       </header>
       {onSendReview && notes.length > 0 && (
         <div class="diff-review-bar">
           <span>
-            本文件共 {notes.length} 条批注（待发送 {unsentNotes.length} 条）
-          </span>
+            {_t("本文件共")}{' '}{notes.length} {_t("条批注（待发送")}{' '}{unsentNotes.length} {_t("条）")}</span>
           <div class="diff-review-acts">
             <button
               type="button"
@@ -315,23 +309,23 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
               disabled={sendingReview || unsentNotes.length === 0}
               onClick={dispatchReview}
             >
-              {sendingReview ? '正在填入…' : `发给当前对话 (${unsentNotes.length})`}
+              {sendingReview ? _t("正在填入…") : _tt`发给当前对话 (${unsentNotes.length})`}
             </button>
           </div>
         </div>
       )}
-      {draftRange && draftRange.end === 0 && renderDraftBox(`文件级批注 · ${file.path}`, 'is-file')}
+      {draftRange && draftRange.end === 0 && renderDraftBox(_tt`文件级批注 · ${file.path}`, 'is-file')}
       {notesAt(0).length > 0 && <div class="diff-comment-list is-file">{notesAt(0).map(renderNotePill)}</div>}
       <div class="diff-body">
         {problem ? (
           <div class="pane-empty">{problem}</div>
         ) : !parsed ? (
-          <div class="pane-empty">正在读取…</div>
+          <div class="pane-empty">{_t("正在读取…")}</div>
         ) : binary ? (
-          <div class="pane-empty">二进制文件，无法逐行比较。</div>
+          <div class="pane-empty">{_t("二进制文件，无法逐行比较。")}</div>
         ) : parsed.unified.length === 0 ? (
           <div class="pane-empty">
-            {scope === 'turn' ? '当前本轮快照相比没有改动。' : '没有文字改动。'}
+            {scope === 'turn' ? _t("当前本轮快照相比没有改动。") : _t("没有文字改动。")}
           </div>
         ) : split ? (
           <div class="diff-grid split">
@@ -358,7 +352,7 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
                           <button
                             type="button"
                             class="d-add-note"
-                            title={`在第 ${lineNo} 行添加审查批注（Shift+点击选范围）`}
+                            title={_tt`在第 ${lineNo} 行添加审查批注（Shift+点击选范围）`}
                             onClick={(e) => openComment(lineNo, e.shiftKey)}
                           >
                             +
@@ -375,8 +369,8 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
                     draftRange.end > 0 &&
                     renderDraftBox(
                       draftRange.start === draftRange.end
-                        ? `第 ${draftRange.end} 行批注`
-                        : `第 ${draftRange.start}-${draftRange.end} 行批注`,
+                        ? _tt`第 ${draftRange.end} 行批注`
+                        : _tt`第 ${draftRange.start}-${draftRange.end} 行批注`,
                     )}
                 </div>
               );
@@ -403,7 +397,7 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
                         <button
                           type="button"
                           class="d-add-note"
-                          title={`在第 ${lineNo} 行添加审查批注（Shift+点击选范围）`}
+                          title={_tt`在第 ${lineNo} 行添加审查批注（Shift+点击选范围）`}
                           onClick={(e) => openComment(lineNo, e.shiftKey)}
                         >
                           +
@@ -420,15 +414,15 @@ export function DiffView({ target, onClose, onSendReview }: Props) {
                     draftRange.end > 0 &&
                     renderDraftBox(
                       draftRange.start === draftRange.end
-                        ? `第 ${draftRange.end} 行批注`
-                        : `第 ${draftRange.start}-${draftRange.end} 行批注`,
+                        ? _tt`第 ${draftRange.end} 行批注`
+                        : _tt`第 ${draftRange.start}-${draftRange.end} 行批注`,
                     )}
                 </div>
               );
             })}
           </div>
         )}
-        {truncated && <div class="pane-empty">文件改动超过 256 KB，后面的部分没有显示。</div>}
+        {truncated && <div class="pane-empty">{_t("文件改动超过 256 KB，后面的部分没有显示。")}</div>}
       </div>
     </main>
   );

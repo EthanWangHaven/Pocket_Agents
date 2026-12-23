@@ -1506,7 +1506,7 @@ public sealed class TerminalAgent {
     }
     // One conversation is listed once: of its copies, those a program has open, else the one used last.
     public static List<SessionInfo> Single(IEnumerable<SessionInfo> found) {
-        return found.GroupBy(s => s.Same.Length > 0 ? s.Tool + "\n" + s.Dir + "\n" + s.Same : s.Id)
+        return found.GroupBy(s => s.Same.Length > 0 && s.Dir.Length > 0 ? s.Tool + "\n" + s.Dir + "\n" + s.Same : s.Id)
             .SelectMany(copies => copies.Any(s => s.Live) ? copies.Where(s => s.Live) : copies.OrderByDescending(s => s.Updated).Take(1)).ToList();
     }
     // Where Claude Code keeps its conversations and the notes of the programs that have them open: its own folder
@@ -1567,7 +1567,7 @@ public sealed class TerminalAgent {
         foreach (var s in found) { string first = Handovers.Title(s.Tool, s.Id); if (first.Length > 0) s.Title = first; }
         var others = Single(found.Where(s => !memberSessions.Contains(s.Tool + ":" + s.Id) && !Handovers.GoneOn(s.Tool, s.Id)))
             .OrderByDescending(s => s.Live || Marks.Is("pinned", s.Tool, s.Id)).ThenByDescending(s => s.Updated);
-        sessions = members.Concat(others).Take(200).ToList();
+        sessions = members.Concat(others).Take(400).ToList();
         foreach (var s in sessions) { string root; s.ControlFolder = dirs.TryGetValue(s.Dir, out root) ? root : s.Folder; }       // the folder it is in: its project's, or the one it was found open in
         NativeDesktop.Refresh(sessions.Where(s => s.Live && s.Tool == "codex" && s.Origin == Ways.CodexDesktop).Select(s => s.Id));
         folders.End();
@@ -1601,7 +1601,7 @@ public sealed class TerminalAgent {
                 var folder = new DirectoryInfo(Path.Combine(ClaudeHome, "projects", ProjectFolder(dir.Value)));
                 if (!folder.Exists) continue;
                 var recent = claudeDirectories.Files(folder);
-                var listed = recent.Take(15).ToList();
+                var listed = recent.Take(50).ToList();
                 var names = new HashSet<string>(listed.Select(f => Path.GetFileNameWithoutExtension(f.Name)));
                 foreach (var id in open.Keys.Where(id => !names.Contains(id))) {
                     var held = new FileInfo(Path.Combine(folder.FullName, id + ".jsonl"));
@@ -1609,7 +1609,9 @@ public sealed class TerminalAgent {
                 }
                 foreach (FileInfo file in listed) {
                     string id = Path.GetFileNameWithoutExtension(file.Name), title, same;
-                    if (!Regex.IsMatch(id, Uuid) || (title = ClaudeTitle(file, out same)).Length == 0) continue;
+                    if (!Regex.IsMatch(id, Uuid)) continue;
+                    title = ClaudeTitle(file, out same);
+                    if (title.Length == 0) title = "Claude 对话 " + file.CreationTime.ToLocalTime().ToString("MM-dd HH:mm");
                     ClaudeSessions.Owner source; bool live = open.TryGetValue(id, out source);
                     string kind = live ? Folders.Held(source.Origin, ClaudeKind(file)) : ClaudeKind(file);
                     note(dir.Value, "claude", file.LastWriteTimeUtc, live, kind);
@@ -1645,7 +1647,7 @@ public sealed class TerminalAgent {
         try {
             // Other folders Claude Code has worked in: its folder names lose characters, the real path is inside a conversation.
             foreach (var folder in new DirectoryInfo(Path.Combine(ClaudeHome, "projects")).GetDirectories()
-                    .Select(d => new { d.Name, Newest = claudeDirectories.Files(d).FirstOrDefault() })
+                    .Select(d => new { Dir = d, d.Name, Newest = claudeDirectories.Files(d).FirstOrDefault() })
                     .Where(d => d.Newest != null).OrderByDescending(d => d.Newest.LastWriteTimeUtc).Take(80)) {
                 FolderSource source;
                 if (!claudeFolders.TryGetValue(folder.Newest.FullName, out source)) {
@@ -1654,7 +1656,22 @@ public sealed class TerminalAgent {
                     source = new FolderSource { Path = JsonText(head, @"""cwd"":", false), Kind = Folders.OfClaude(JsonText(head, @"""entrypoint"":", false)) };
                     if (source.Path.Length > 0) claudeFolders[folder.Newest.FullName] = source;
                 }
-                if (source.Path.Length > 0 && ProjectFolder(source.Path) == folder.Name) note(source.Path, "claude", folder.Newest.LastWriteTimeUtc, false, source.Kind);
+                if (source.Path.Length > 0 && ProjectFolder(source.Path) == folder.Name) {
+                    note(source.Path, "claude", folder.Newest.LastWriteTimeUtc, false, source.Kind);
+                    // Conversations in folders that are not registered projects are listed too, most recent first.
+                    if (Elsewhere(source.Path) && !dirs.Values.Any(d => SamePath(d, source.Path))) {
+                        int loose = 0;
+                        foreach (FileInfo file in claudeDirectories.Files(folder.Dir)) {
+                            string id = Path.GetFileNameWithoutExtension(file.Name), title, same;
+                            if (!Regex.IsMatch(id, Uuid)) continue;
+                            title = ClaudeTitle(file, out same);
+                            if (title.Length == 0) title = "Claude 对话 " + file.CreationTime.ToLocalTime().ToString("MM-dd HH:mm");
+                            if (found.Any(s => s.Tool == "claude" && s.Id == id)) continue;
+                            found.Add(new SessionInfo { Id = id, Tool = "claude", Dir = "", Folder = source.Path, Kind = ClaudeKind(file), Title = title, Named = ClaudeNamed(file), Updated = Milliseconds(file.LastWriteTimeUtc), Created = file.CreationTimeUtc, Live = false, OwnershipKnown = true, Same = same });
+                            if (++loose >= 50) break;
+                        }
+                    }
+                }
             }
         } catch { }
     }
@@ -1704,7 +1721,7 @@ public sealed class TerminalAgent {
                     origin = clientOrigin;
                 }
                 bool live = owner.Live;
-                if (++listed > 150 && !live) { note(folder, "codex", file.LastWriteTimeUtc, false, codexKind); continue; }
+                if (++listed > 300 && !live) { note(folder, "codex", file.LastWriteTimeUtc, false, codexKind); continue; }
                 bool phone = owner.Pid > 0 && SessionOrigin.Descends(owner.Pid, running.Select(t => t.Pty.Id), parents);
                 string title; codexNames.TryGetValue(id, out title); title = Tidy(title);
                 if (live && !phone) codexKind = Folders.Held(origin, codexKind);
@@ -1715,11 +1732,17 @@ public sealed class TerminalAgent {
                     // (one that a terminal of the phone's has taken on from there is listed too, as that terminal's)
                     bool taken = running.Any(t => t.Tool == "codex" && t.Session == id && t.Folder.Length > 0 && !t.Pty.Closed);
                     bool used = live && !phone;
-                    if ((used || taken) && Elsewhere(where)) found.Add(new SessionInfo { Id = id, Tool = "codex", Dir = "", Folder = where, Kind = codexKind, Named = title.Length > 0, Title = title.Length > 0 ? title : "Codex 对话 " + file.CreationTime.ToString("MM-dd HH:mm"), Updated = Milliseconds(file.LastWriteTimeUtc), Created = file.CreationTimeUtc, Live = live && !phone, Wakes = live && !phone && queues, Host = live && !phone ? owner.Host : "", Origin = live && !phone ? origin : "", OwnershipKnown = owner.Known, CanTakeover = live && owner.CanTakeover && !phone, TakeoverReason = owner.Reason, Same = "" });
+                    if (Elsewhere(where)) {
+                        if (!used && !taken) {
+                            int looseCount; counts.TryGetValue("folder:" + where, out looseCount);
+                            if (looseCount >= 50) continue;
+                            counts["folder:" + where] = looseCount + 1;
+                        }
+                        found.Add(new SessionInfo { Id = id, Tool = "codex", Dir = "", Folder = where, Kind = codexKind, Named = title.Length > 0, Title = title.Length > 0 ? title : "Codex 对话 " + file.CreationTime.ToString("MM-dd HH:mm"), Updated = Milliseconds(file.LastWriteTimeUtc), Created = file.CreationTimeUtc, Live = live && !phone, Wakes = live && !phone && queues, Host = live && !phone ? owner.Host : "", Origin = live && !phone ? origin : "", OwnershipKnown = owner.Known, CanTakeover = live && owner.CanTakeover && !phone, TakeoverReason = owner.Reason, Same = "" }); }
                     continue;
                 }
                 int count; counts.TryGetValue(dir, out count);
-                if (!live && count >= 15) continue;
+                if (!live && count >= 50) continue;
                 if (!live) counts[dir] = count + 1;
                 found.Add(new SessionInfo { Id = id, Tool = "codex", Dir = dir, Kind = codexKind, Named = title.Length > 0, Title = title.Length > 0 ? title : "Codex 对话 " + file.CreationTime.ToString("MM-dd HH:mm"), Updated = Milliseconds(file.LastWriteTimeUtc), Created = file.CreationTimeUtc, Live = live, Wakes = live && !phone && queues, Host = live ? owner.Host : "", Origin = live ? origin : "", OwnershipKnown = owner.Known, CanTakeover = live && owner.CanTakeover && !phone, TakeoverReason = live ? owner.Reason : "", Same = title });
             }
@@ -1746,12 +1769,20 @@ public sealed class TerminalAgent {
                 if (item.Folder.Length > 0) note(item.Folder, "agy", item.Created, external, agyKind);
                 if (dir == null) {
                     bool taken = running.Any(t => t.Tool == "agy" && t.Session == item.Id && t.Folder.Length > 0 && !t.Pty.Closed);
+                    if (!external && !taken && Elsewhere(item.Folder)) {
+                        int looseCount; agyCounts.TryGetValue("folder:" + item.Folder, out looseCount);
+                        if (looseCount < 50) {
+                            agyCounts["folder:" + item.Folder] = looseCount + 1;
+                            found.Add(new SessionInfo { Id = item.Id, Tool = "agy", Dir = "", Folder = item.Folder, Kind = agyKind, Title = item.Title, Named = item.Named, Updated = item.Updated, Created = item.Created, Live = false, OwnershipKnown = owner.Known, CanTakeover = false, TakeoverReason = "", Same = "" });
+                        }
+                        continue;
+                    }
                     if ((external || taken) && Elsewhere(item.Folder))
                         found.Add(new SessionInfo { Id = item.Id, Tool = "agy", Dir = "", Folder = item.Folder, Kind = agyKind, Title = item.Title, Named = item.Named, Updated = item.Updated, Created = item.Created, Live = external, Host = external ? owner.Host : "", Origin = origin, Status = external ? item.Status : "", OwnershipKnown = owner.Known, CanTakeover = external && owner.CanTakeover, TakeoverReason = external ? owner.Reason : "", Same = "" });
                     continue;
                 }
                 int count; agyCounts.TryGetValue(dir, out count);
-                if (!live && count >= 15) continue;
+                if (!live && count >= 50) continue;
                 if (!live) agyCounts[dir] = count + 1;
                 found.Add(new SessionInfo { Id = item.Id, Tool = "agy", Dir = dir, Kind = agyKind, Title = item.Title, Named = item.Named, Updated = item.Updated, Created = item.Created, Live = external, Host = external ? owner.Host : "", Origin = origin, Status = external ? item.Status : "", OwnershipKnown = owner.Known, CanTakeover = external && owner.CanTakeover, TakeoverReason = external ? owner.Reason : "", Same = item.Title });
             }
@@ -1797,7 +1828,7 @@ public sealed class TerminalAgent {
                     continue;
                 }
                 int count; counts.TryGetValue(dir, out count);
-                if (count >= 15) continue;
+                if (count >= 50) continue;
                 counts[dir] = count + 1;
                 found.Add(new SessionInfo { Id = item.Id, Tool = "dsh", Dir = dir, Kind = kind, Title = item.Title, Named = item.Named, Updated = item.Updated, Created = item.Created, Live = false, OwnershipKnown = true, Same = item.Title });
             }
@@ -1823,7 +1854,7 @@ public sealed class TerminalAgent {
                 if (folder.Length > 0) note(folder, item.Tool, item.Created, external, kind);
                 if (dir == null) {
                     bool taken = running.Any(t => t.Tool == item.Tool && String.Equals(t.Session, item.Id, StringComparison.OrdinalIgnoreCase) && t.Folder.Length > 0 && !t.Pty.Closed);
-                    if ((external || taken) && Elsewhere(folder)) {
+                    if (Elsewhere(folder)) {
                         found.Add(new SessionInfo {
                             Id = item.Id, Tool = item.Tool, Dir = "", Folder = folder, Kind = kind,
                             Title = item.Title, Named = item.Named, Updated = item.Updated, Created = item.Created,
@@ -1974,8 +2005,18 @@ public sealed class TerminalAgent {
             Path.Combine(profile, ".opencode", "bin"),
             Path.Combine(localApp, "Programs", "OpenAI", "Codex", "bin"),
             Path.Combine(localApp, "agy", "bin"),
-            Path.Combine(localApp, "Programs", "cursor", "resources", "app", "bin")
+            Path.Combine(localApp, "Programs", "cursor", "resources", "app", "bin"),
+            // other ACP CLIs: bun/npm global and their own installed folders
+            Path.Combine(profile, ".bun", "bin"),
+            Path.Combine(profile, ".kimi-code", "bin"),
+            Path.Combine(profile, ".minimax-code", "bin"),
+            Path.Combine(localApp, "omp")
         });
+        // CodeBuddy's ACP sessions run the companion server it installs beside its CLI; the CLI is the fallback.
+        if (name == "codebuddy") {
+            foreach (string folder in searchDirs)
+                foreach (string ext in new[] { ".cmd", ".exe" }) { try { string server = Path.Combine(folder.Trim(), "codebuddy-acp-server" + ext); if (File.Exists(server)) return server; } catch { } }
+        }
         foreach (string bin in binaries)
             foreach (string folder in searchDirs)
                 foreach (string ext in new[] { ".exe", ".cmd" }) { try { string path = Path.Combine(folder.Trim(), bin + ext); if (File.Exists(path)) return path; } catch { } }
@@ -2559,7 +2600,7 @@ public sealed class TerminalAgent {
         // the relay hands an operation over until its answer has arrived.)
         Dictionary<string, object> kept;
         bool saidBefore = action == "session_say" && Reach.Outbox.Find(id) != null && !(completed.TryGetValue(id, out kept) && kept.ContainsKey("result"));
-        if (completed.ContainsKey(id) && action != "app_open" && !nativeControl && !agyControl && !saidBefore) {
+        if (completed.ContainsKey(id) && action != "app_open" && action != "app_resume" && !nativeControl && !agyControl && !saidBefore) {
             reported.Remove(id);
             foreach (var link in ActiveLinks()) link.ClearReported(id);
             return;
@@ -2568,7 +2609,7 @@ public sealed class TerminalAgent {
         string error = ""; Dictionary<string, object> result = null;
         try {
             bool project = action == "project_add" || action == "project_remove" || action == "project_rename", file = action == "file_list" || action == "file_read" || action == "file_find" || FileTransfers.Handles(action), update = action == "update";
-            bool desktop = action == "app_open", organize = action == "session_organize";
+            bool desktop = action == "app_open" || action == "app_resume", organize = action == "session_organize";
             bool peek = action == "session_read" || action == "session_say" || action == "session_withdraw" || action == "session_release" || action == "session_stop" || action == "session_answer" || action == "session_mark" || action == "session_delete" || action == "session_end";
             bool computer = Array.IndexOf(ComputerActions, action) >= 0, ownWork = Array.IndexOf(WorkActions, action) >= 0, git = Array.IndexOf(GitActions, action) >= 0;
             if (!Regex.IsMatch(id, @"\A[a-f0-9]{16,32}\z")) throw new ArgumentException("操作编号无效");
@@ -2620,6 +2661,50 @@ public sealed class TerminalAgent {
             else if (computer) { if (Computer == null) throw new InvalidOperationException("这台电脑运行的后台程序没有可在手机上更改的设置"); result = Computer(op); }
             else if (desktop) {
                 string tool = Get(op, "tool"), folder, draft = Get(op, "draft");
+                if (action == "app_resume") {
+                    string session = Get(op, "session");
+                    if (tool != "claude" || !SessionLocks.IsUuid(session)) throw new ArgumentException("对话编号无效");
+                    if (!Desktop.Available(tool)) throw new InvalidOperationException("这台电脑没有安装可用的 Claude 桌面版");
+                    var dirs = AllDirs(prefs);
+                    SessionInfo saved = sessions.FirstOrDefault(s => s.Tool == "claude" && String.Equals(s.Id, session, StringComparison.OrdinalIgnoreCase));
+                    LiveTerminal live = null;
+                    lock (work) {
+                        live = terminals.Values.FirstOrDefault(t => t.Pty != null && !t.Pty.Closed && t.Tool == "claude"
+                            && String.Equals(t.Chat != null ? t.Chat.Session : t.Session, session, StringComparison.OrdinalIgnoreCase));
+                    }
+                    string root = "", projectRoot;
+                    if (saved != null) {
+                        if (saved.Dir.Length > 0 && dirs.TryGetValue(saved.Dir, out projectRoot) && Tool.Claude.Transcript(session, projectRoot) != null) root = projectRoot;
+                        foreach (string candidate in new[] { saved.Folder, saved.ControlFolder }) {
+                            if (root.Length > 0 || String.IsNullOrWhiteSpace(candidate)) continue;
+                            try { string candidateFolder = NormalFolder(candidate); if (Tool.Claude.Transcript(session, candidateFolder) != null) root = candidateFolder; } catch (ArgumentException) { }
+                        }
+                    }
+                    if (root.Length == 0) {
+                        string askedDir = Get(op, "dir"), askedFolder = Get(op, "folder");
+                        if (askedDir.Length > 0 && dirs.TryGetValue(askedDir, out projectRoot) && Tool.Claude.Transcript(session, projectRoot) != null) root = projectRoot;
+                        else if (askedFolder.Length > 0) {
+                            try { string askedRoot = NormalFolder(askedFolder); if (Tool.Claude.Transcript(session, askedRoot) != null) root = askedRoot; } catch (ArgumentException) { }
+                        }
+                    }
+                    if (root.Length == 0 && live != null) {
+                        string liveFolder = Place(live, dirs);
+                        try {
+                            string liveRoot = String.IsNullOrWhiteSpace(liveFolder) ? "" : NormalFolder(liveFolder);
+                            if (liveRoot.Length > 0 && Tool.Claude.Transcript(session, liveRoot) != null) root = liveRoot;
+                        } catch (ArgumentException) { }
+                    }
+                    if (root.Length == 0) throw new InvalidOperationException("电脑上没有找到这段 Claude 对话的本地记录");
+                    if (live != null) {
+                        string state = live.Chat != null ? live.Chat.Status : live.Status;
+                        if (state == "busy" || state == "confirm") throw new InvalidOperationException("当前这轮还没结束，请稍等几秒再在 Claude 桌面端打开");
+                        live.Pty.Dispose();
+                        lock (work) { soon = true; nextScan = DateTime.MinValue; }
+                        Wake();
+                    }
+                    RunAsync(id, () => Desktop.Resume(id, tool, session), DesktopError, rescan: true, rescanDelay: TimeSpan.FromSeconds(3));
+                    return;
+                }
                 if (!Desktop.Available(tool)) throw new InvalidOperationException("这台电脑暂不支持此桌面应用入口");
                 if (!AllDirs(prefs).TryGetValue(Get(op, "dir"), out folder) || !Directory.Exists(folder)) throw new ArgumentException("项目文件夹未获允许或已不存在");
                 Desktop.Check(tool, folder, draft); // validate before reserving the operation
@@ -3277,7 +3362,7 @@ public sealed class TerminalAgent {
                 instance = instance, environment_id = EnvironmentId, enabled = enabled, workspaces = allowed.Keys.ToArray(), tools = tools,
                 agy_external = enabled ? externalAgy : new long[0], version = Version, newer = Newer, shell = "PowerShell",
                 max_mode = ClampMode("", Get(prefs, "RemoteMaxMode")),
-                features = new[] { "codex-fork", "codex-takeover", "terminal-exit", "files", "file-upload", "file-find", "attachments", "file-attachments", "peek", "reach", "marks", "delete", "end", "outbox", "work", "chains", "brief", "schedule-days", "codex-desktop-control", "agy-desktop-control", "chat", "chat-params", "osc-7501", "teams", "teams-v2", "teams-models", "teams-grouped", "teams-roster", "teams-effort", "teams-flex-rounds", "teams-promote", "chat-model", "handover", "reopen", "organize", "routes", "git", "worktree", "tasks" }
+                features = new[] { "codex-fork", "codex-takeover", "terminal-exit", "files", "file-upload", "file-find", "attachments", "file-attachments", "peek", "reach", "marks", "delete", "end", "outbox", "work", "chains", "brief", "schedule-days", "codex-desktop-control", "agy-desktop-control", "chat", "chat-params", "osc-7501", "teams", "teams-v2", "teams-models", "teams-grouped", "teams-roster", "teams-effort", "teams-flex-rounds", "teams-promote", "chat-model", "handover", "reopen", "organize", "routes", "git", "worktree", "tasks", "claude-desktop-resume" }
                     .Concat(Tool.All.Where(t => t.Chats && t.Name != "claude" && t.Name != "codex").Select(t => "chat-" + t.Name))
                     .Concat(Desktop.Tools.Select(tool => tool + "-desktop-open"))
                     .Concat(Settled != null ? new[] { "projects" } : new string[0])

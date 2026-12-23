@@ -4,8 +4,8 @@
 (() => {
   'use strict';
   const STORAGE_KEY = 'rcli-team-defaults';
-  const TOOLS_ORDER = ['claude', 'codex', 'agy', 'gemini', 'opencode', 'cursor', 'cline', 'kiro', 'copilot', 'pi', 'dsh'];
-  const TOOL_NAMES = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', gemini: 'Gemini CLI', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro CLI', copilot: 'GitHub Copilot', pi: 'Pi', dsh: 'DeepSeek Harness' };
+  const TOOLS_ORDER = ['claude', 'codex', 'agy', 'gemini', 'opencode', 'cursor', 'cline', 'kiro', 'copilot', 'pi', 'dsh', 'qwen', 'kimi', 'minimax', 'goose', 'kilo', 'omp', 'auggie', 'codebuddy'];
+  const TOOL_NAMES = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', gemini: 'Gemini CLI', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro CLI', copilot: 'GitHub Copilot', pi: 'Pi', dsh: 'DeepSeek Harness' , qwen: 'Qwen Code', kimi: 'Kimi Code', minimax: 'MiniMax Code', goose: 'Goose', kilo: 'Kilo Code', omp: 'Oh My Pi', auggie: 'Auggie', codebuddy: 'CodeBuddy' };
   const EFFORT_LABELS = {
     none: '无（none）',
     minimal: '极低（minimal）',

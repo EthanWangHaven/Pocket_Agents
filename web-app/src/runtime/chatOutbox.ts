@@ -3,6 +3,7 @@ import { ApiError, opId } from './api';
 import { say } from './actions';
 import type { Thread } from './threads';
 import type { ChatMessageItem } from './types';
+import { _t } from './i18n';
 
 export type PendingState = 'waiting' | 'paused' | 'sending' | 'sent' | 'unknown';
 
@@ -116,7 +117,7 @@ class ChatOutbox {
           p.pictures.join('\n') === pictures.join('\n'),
       )
     ) {
-      throw new Error('这条消息仍在等待确认，请先查看发送状态');
+      throw new Error(_t("这条消息仍在等待确认，请先查看发送状态"));
     }
     const id = opId();
     this.save([...this.items, { id, terminal, text, pictures: [...pictures], state: 'sending' }]);
@@ -130,7 +131,7 @@ class ChatOutbox {
         throw e;
       }
       this.mark(new Set([id]), 'unknown');
-      throw new Error('送达结果未知，请先检查对话');
+      throw new Error(_t("送达结果未知，请先检查对话"));
     }
   }
 
@@ -166,7 +167,7 @@ class ChatOutbox {
         throw e;
       }
       this.mark(new Set([id]), 'unknown');
-      throw new Error('送达结果未知，请先检查对话');
+      throw new Error(_t("送达结果未知，请先检查对话"));
     } finally {
       this.flushing.delete(terminal);
     }

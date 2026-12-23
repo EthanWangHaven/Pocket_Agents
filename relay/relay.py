@@ -82,8 +82,11 @@ _session_re = {
     "kiro": _safe_session,
     "copilot": _safe_session,
     "dsh": re.compile(r"^session-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"),
+    "qwen": _safe_session, "kimi": _safe_session, "minimax": _safe_session, "goose": _safe_session,
+    "kilo": _safe_session, "omp": _safe_session, "auggie": _safe_session, "codebuddy": _safe_session,
 }
-SESSION_TOOLS = ("claude", "codex", "agy", "gemini", "opencode", "cursor", "qoder", "cline", "pi", "kiro", "copilot", "dsh")
+SESSION_TOOLS = ("claude", "codex", "agy", "gemini", "opencode", "cursor", "qoder", "cline", "pi", "kiro", "copilot", "dsh",
+                 "qwen", "kimi", "minimax", "goose", "kilo", "omp", "auggie", "codebuddy")
 
 
 def session_id_ok(tool, session):
@@ -94,13 +97,16 @@ def session_id_ok(tool, session):
 _word = re.compile(r"^[a-z0-9_]{1,40}$")
 PROJECT_ACTIONS = ("project_add", "project_remove", "project_rename")
 DESKTOP_ACTIONS = ("app_open",)
+RESUME_ACTIONS = ("app_resume",)
 # the tools whose desktop application a computer can offer to open: it says so for each by "<tool>-desktop-open"
 DESKTOP_TOOLS = ("codex", "claude", "agy")
 UPDATE_ACTION = "update"      # the program on the computer looks for a newer version of itself and installs it
 MAX_TERMINALS, MAX_HISTORY, OUTPUT_LIMIT, CLOSED_LIMIT = 16, 12, 2_000_000, 300_000
 LABELS = {"claude": "Claude Code", "codex": "Codex", "agy": "Antigravity CLI", "gemini": "Gemini CLI",
           "opencode": "OpenCode", "cursor": "Cursor Agent", "qoder": "Qoder", "cline": "Cline",
-          "pi": "Pi", "kiro": "Kiro CLI", "copilot": "Copilot CLI", "dsh": "DeepSeek Harness", "shell": "PowerShell"}
+          "pi": "Pi", "kiro": "Kiro CLI", "copilot": "Copilot CLI", "dsh": "DeepSeek Harness",
+          "qwen": "Qwen Code", "kimi": "Kimi Code", "minimax": "MiniMax Code", "goose": "Goose",
+          "kilo": "Kilo Code", "omp": "Oh My Pi", "auggie": "Auggie", "codebuddy": "CodeBuddy", "shell": "PowerShell"}
 OP_SECONDS = 120
 
 
@@ -233,7 +239,7 @@ def _folders(items, limit):
         if isinstance(item, dict) and _name(item.get("name"), 60) and _name(item.get("path"), 260):
             out.append({"name": item["name"], "path": item["path"], "fixed": item.get("fixed") is True, "exists": item.get("exists") is not False,
                         "updated": item["updated"] if type(item.get("updated")) is int else 0, "live": item.get("live") is True,
-                        "tools": [t for t in str(item.get("tools", "")).split() if t in ("claude", "codex", "agy", "gemini", "opencode", "cursor", "qoder", "cline", "pi", "kiro", "copilot", "dsh")],
+                        "tools": [t for t in str(item.get("tools", "")).split() if t in SESSION_TOOLS],
                         # by what the folder is used on the computer, in the computer's words: a desktop app, an editor, a terminal
                         "kinds": [k[:20] for k in item.get("kinds", []) if isinstance(k, str) and k.strip()][:4] if isinstance(item.get("kinds"), list) else []})
     return out
@@ -551,9 +557,11 @@ WORK_ACTIONS = ("stats", "schedules", "schedule_set", "schedule_remove", "handof
 REACH = ("say", "answer", "stop")
 # What is done to a terminal that runs a conversation through its tool's structured mode (form "chat"; docs/PROTOCOL.md,
 # "Chats"): what is said, a stop, an answer to what it asks, ending it. It has no screen to type into or size.
-CHAT_TOOLS = ("claude", "codex", "agy", "gemini", "opencode", "cursor", "cline", "kiro", "copilot", "pi", "dsh")
+CHAT_TOOLS = ("claude", "codex", "agy", "gemini", "opencode", "cursor", "cline", "kiro", "copilot", "pi", "dsh",
+              "qwen", "kimi", "minimax", "goose", "kilo", "omp", "auggie", "codebuddy")
 # Tools that can participate as collaboration members (chat-capable tools, plus Linux PTY tools when advertised via `<tool>-team`).
-TEAM_TOOLS = ("claude", "codex", "agy", "gemini", "opencode", "cursor", "qoder", "cline", "pi", "kiro", "copilot", "dsh")
+TEAM_TOOLS = ("claude", "codex", "agy", "gemini", "opencode", "cursor", "qoder", "cline", "pi", "kiro", "copilot", "dsh",
+              "qwen", "kimi", "minimax", "goose", "kilo", "omp", "auggie", "codebuddy")
 # a tool beyond the first two runs as a conversation only where the computer says it can (ACP / Pi RPC)
 CHAT_FEATURES = {
     "agy": "chat-agy",
@@ -565,6 +573,8 @@ CHAT_FEATURES = {
     "copilot": "chat-copilot",
     "pi": "chat-pi",
     "dsh": "chat-dsh",
+    "qwen": "chat-qwen", "kimi": "chat-kimi", "minimax": "chat-minimax", "goose": "chat-goose",
+    "kilo": "chat-kilo", "omp": "chat-omp", "auggie": "chat-auggie", "codebuddy": "chat-codebuddy",
 }
 CHAT_ACTIONS = ("say", "stop", "answer", "close", "rename")
 CHAT_DECISIONS = re.compile(r"^(allow|always|deny|choice:[0-9]{1,2})$")
@@ -594,7 +604,7 @@ WAYS = {"say": ("codex-desktop", "agy-desktop", "hook", "wake"), "stop": ("codex
 _choice = re.compile(r"choice:(?:0|[1-9][0-9]{0,2})")
 # What the owner has said of a conversation, kept by the computer: it stands first in the lists, or is left out of them.
 MARKS = ("pinned", "hidden")
-ANSWERED = FILE_ACTIONS + ("session_read", "session_say", "session_withdraw", "session_release", "session_stop", "session_answer", "session_mark", "session_delete", "session_end", "session_organize") + COMPUTER_ACTIONS + GIT_ACTIONS + DESKTOP_ACTIONS + tuple("work_" + name for name in WORK_ACTIONS)     # operations whose acknowledgment carries an answer
+ANSWERED = FILE_ACTIONS + ("session_read", "session_say", "session_withdraw", "session_release", "session_stop", "session_answer", "session_mark", "session_delete", "session_end", "session_organize") + COMPUTER_ACTIONS + GIT_ACTIONS + DESKTOP_ACTIONS + RESUME_ACTIONS + tuple("work_" + name for name in WORK_ACTIONS)     # operations whose acknowledgment carries an answer
 _ask = re.compile(r"^[a-f0-9]{8,32}$")
 
 
@@ -1173,7 +1183,7 @@ class Relay:
 
     def _expire(self, now):
         for op in [o for o in self._pending.queued.values() if now - o["at"] > OP_SECONDS]:
-            op.update(state="error", error="桌面操作结果未知，请先检查电脑上的应用" if op["payload"]["action"] in DESKTOP_ACTIONS else "电脑未及时接收，操作没有执行，请重试")
+            op.update(state="error", error="桌面操作结果未知，请先检查电脑上的应用" if op["payload"]["action"] in DESKTOP_ACTIONS + RESUME_ACTIONS else "电脑未及时接收，操作没有执行，请重试")
             del self._pending.queued[op["id"]]
             term = self._kept["threads"].get(op["terminal"]) if self._kept else None
             if term:
@@ -1364,6 +1374,19 @@ class Relay:
                 if not isinstance(draft, str) or len(draft.encode("utf-16-le", errors="surrogatepass")) > 2 * limit or any(ord(c) < 32 and c not in "\n\r\t" for c in draft):
                     raise RemoteError(f"草稿需在 {limit} 字以内，且不能含控制字符")
                 if set(payload) - {"id", "action", "tool", "dir", "draft"}:
+                    raise RemoteError("桌面操作参数无效")
+            elif action in RESUME_ACTIONS:
+                terminal = ""
+                if payload.get("tool") != "claude" or "claude-desktop-resume" not in self._device.get("features", []):
+                    raise RemoteError("这台电脑暂不支持在 Claude 桌面端打开对话，请更新电脑端")
+                if not session_id_ok("claude", payload.get("session")):
+                    raise RemoteError("对话编号无效")
+                folder = payload.get("folder", "")
+                if payload.get("dir", "") and payload.get("dir") not in self._device["workspaces"]:
+                    raise RemoteError("电脑没有报告这个项目")
+                if not isinstance(folder, str) or len(folder) > 260 or any(ord(c) < 32 for c in folder):
+                    raise RemoteError("对话路径无效")
+                if set(payload) - {"id", "action", "tool", "session", "dir", "folder"}:
                     raise RemoteError("桌面操作参数无效")
             elif action in PROJECT_ACTIONS:
                 # The computer keeps the list of project folders and checks the folder itself; this only refuses malformed requests.
@@ -2348,7 +2371,7 @@ class Relay:
             self._device.update(seen=now, instance=instance, enabled=info.get("enabled") is True,
                            version=str(info.get("version") or "")[:20], newer=str(info.get("newer") or "")[:20], shell=_shell(info.get("shell")),
                            max_mode=info.get("max_mode") if info.get("max_mode") in ("full", "edit", "read") else "",
-                           features=[x for x in info.get("features", []) if x in ("codex-fork", "codex-takeover", "terminal-exit", "files", "file-upload", "attachments", "file-attachments", "update", "peek", "organize", "settings", "routes", "git", "worktree", "reach", "marks", "delete", "projects", "end", "outbox", "work", "chains", "brief", "schedule-days", "codex-desktop-control", "agy-desktop-control", "chat", "chat-params", "osc-7501", "teams", "teams-v2", "teams-models", "teams-grouped", "teams-roster", "teams-effort", "teams-flex-rounds", "teams-promote", "chat-model", "handover", "reopen", "file-find", "tasks") + tuple(CHAT_FEATURES.values()) + tuple(tool + "-desktop-open" for tool in DESKTOP_TOOLS) + tuple(tool + "-team" for tool in TEAM_TOOLS)],
+                           features=[x for x in info.get("features", []) if x in ("codex-fork", "codex-takeover", "terminal-exit", "files", "file-upload", "attachments", "file-attachments", "update", "peek", "organize", "settings", "routes", "git", "worktree", "reach", "marks", "delete", "projects", "end", "outbox", "work", "chains", "brief", "schedule-days", "codex-desktop-control", "agy-desktop-control", "chat", "chat-params", "osc-7501", "teams", "teams-v2", "teams-models", "teams-grouped", "teams-roster", "teams-effort", "teams-flex-rounds", "teams-promote", "chat-model", "handover", "reopen", "file-find", "tasks") + tuple(CHAT_FEATURES.values()) + tuple(tool + "-desktop-open" for tool in DESKTOP_TOOLS) + ("claude-desktop-resume",) + tuple(tool + "-team" for tool in TEAM_TOOLS)],
                            tools=[x for x in info.get("tools", []) if isinstance(x, str) and x in LABELS],
                            agy_external=[x for x in info["agy_external"][:16] if type(x) is int and 0 < x < 8640000000000000]
                            if info.get("enabled") is True and isinstance(info.get("agy_external"), list) else [],

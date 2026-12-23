@@ -6,6 +6,7 @@ import type { FileEntry, FilePreviewTarget, GitFileSummary } from '../runtime/ty
 import type { DiffTarget } from './ChangesPanel';
 import { MarkdownView } from './MarkdownView';
 import { SelectPopover } from './SelectPopover';
+import { _t, _tt } from '../runtime/i18n';
 
 type PreviewKind = 'markdown' | 'image' | 'rich' | 'text';
 
@@ -153,7 +154,7 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
       })
       .catch((e: any) => {
         if (!alive || e?.name === 'AbortError') return;
-        setErr(e?.message || '读取文件失败');
+        setErr(e?.message || _t("读取文件失败"));
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -191,7 +192,7 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
         <div class="fpreview-title-wrap">
           {onBack && (
             <button type="button" class="ghost-btn compact" onClick={onBack}>
-              ← {expanded ? '返回对话' : '返回目录'}
+              ← {expanded ? _t("返回对话") : _t("返回目录")}
             </button>
           )}
           <div class="fpreview-meta">
@@ -201,7 +202,7 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
             <span class="fpreview-sub">
               {target.dir}/{fullPath}
               {size > 0 ? ` · ${formatSize(size)}` : ''}
-              {lines.length > 0 ? ` · ${lines.length} 行` : ''}
+              {lines.length > 0 ? _tt` · ${lines.length} 行` : ''}
             </span>
           </div>
         </div>
@@ -217,8 +218,7 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
                   fileMemory.savePreview(target, { mdMode: 'rendered' });
                 }}
               >
-                预览
-              </button>
+                {_t("预览")}</button>
               <button
                 type="button"
                 class={mdMode === 'source' ? 'active' : ''}
@@ -227,31 +227,29 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
                   fileMemory.savePreview(target, { mdMode: 'source' });
                 }}
               >
-                源码
-              </button>
+                {_t("源码")}</button>
             </div>
           )}
           {onCiteFile && (
             <button
               type="button"
               class="primary-btn compact"
-              title="将此文件路径插入当前对话输入框，方便让 AI 检查或修改"
+              title={_t("将此文件路径插入当前对话输入框，方便让 AI 检查或修改")}
               onClick={() => onCiteFile(fullPath, target.dir)}
             >
-              引用给 AI
-            </button>
+              {_t("引用给 AI")}</button>
           )}
           {text && (
             <button type="button" class="ghost-btn compact" onClick={handleCopy}>
-              {copied ? '已复制' : '复制'}
+              {copied ? _t("已复制") : _t("复制")}
             </button>
           )}
           {onToggleExpand && (
             <button type="button" class="ghost-btn compact" onClick={onToggleExpand}>
-              {expanded ? '收起到右侧' : '大屏预览'}
+              {expanded ? _t("收起到右侧") : _t("大屏预览")}
             </button>
           )}
-          <a class="ghost-btn compact" href={viewerUrl} target="_blank" rel="noreferrer" title="在独立查看器打开">
+          <a class="ghost-btn compact" href={viewerUrl} target="_blank" rel="noreferrer" title={_t("在独立查看器打开")}>
             ↗
           </a>
         </div>
@@ -266,7 +264,7 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
         }}
       >
         {loading ? (
-          <div class="empty-hint">正在读取文件内容…</div>
+          <div class="empty-hint">{_t("正在读取文件内容…")}</div>
         ) : err ? (
           <div class="panel-feedback is-error" style={{ margin: '14px' }}>
             {err}
@@ -275,14 +273,13 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
           <iframe src={viewerUrl} title={target.name} class="fpreview-iframe" />
         ) : kind === 'image' ? (
           <div class="fpreview-image-stage">
-            {imgUrl ? <img src={imgUrl} alt={target.name} /> : <div class="empty-hint">图片无法显示</div>}
+            {imgUrl ? <img src={imgUrl} alt={target.name} /> : <div class="empty-hint">{_t("图片无法显示")}</div>}
           </div>
         ) : isBinary ? (
           <div class="empty-hint">
-            <p>该文件为二进制内容，无法以纯文本显示。</p>
+            <p>{_t("该文件为二进制内容，无法以纯文本显示。")}</p>
             <a class="ghost-btn compact" href={viewerUrl} target="_blank" rel="noreferrer">
-              使用完整查看器打开
-            </a>
+              {_t("使用完整查看器打开")}</a>
           </div>
         ) : kind === 'markdown' && mdMode === 'rendered' ? (
           <div class="fpreview-md">
@@ -291,7 +288,7 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
         ) : (
           <div class="fpreview-code">
             {lines.length === 0 ? (
-              <div class="empty-hint">（空文件）</div>
+              <div class="empty-hint">{_t("（空文件）")}</div>
             ) : (
               lines.map((line, i) => (
                 <div key={i} class="code-row">
@@ -304,8 +301,7 @@ export function FilePreviewBody({ target, expanded = false, onBack, onToggleExpa
         )}
         {truncated && (
           <div class="diff-truncated">
-            文件较大，已预览前 {kind === 'image' ? '6 MB' : '512 KB'}；可点击右上角 ↗ 在完整查看器查看全部。
-          </div>
+            {_t("文件较大，已预览前")}{' '}{kind === 'image' ? '6 MB' : '512 KB'}{_t("；可点击右上角 ↗ 在完整查看器查看全部。")}</div>
         )}
       </div>
     </div>
@@ -331,12 +327,12 @@ function saveFileSort(mode: FileSortMode) {
 }
 
 const GIT_STATUS_TITLE: Record<string, string> = {
-  M: 'Git 已修改',
-  A: 'Git 新增',
-  D: 'Git 已删除',
-  R: 'Git 重命名',
-  '?': 'Git 未跟踪新文件',
-  U: 'Git 未跟踪新文件',
+  M: _t("Git 已修改"),
+  A: _t("Git 新增"),
+  D: _t("Git 已删除"),
+  R: _t("Git 重命名"),
+  '?': _t("Git 未跟踪新文件"),
+  U: _t("Git 未跟踪新文件"),
 };
 
 interface ExplorerProps {
@@ -427,7 +423,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
       .catch((e: any) => {
         if (!alive) return;
         setEntries([]);
-        setErr(e?.message || '无法读取目录');
+        setErr(e?.message || _t("无法读取目录"));
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -518,7 +514,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
   };
 
   if (!browseDir) {
-    return <div class="empty-hint">请先在左侧添加至少一个项目文件夹，即可在此快速浏览与预览所有文件。</div>;
+    return <div class="empty-hint">{_t("请先在左侧添加至少一个项目文件夹，即可在此快速浏览与预览所有文件。")}</div>;
   }
 
   if (previewTarget) {
@@ -563,12 +559,12 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
         <button
           type="button"
           class={`icon-btn${showHidden ? ' is-on' : ''}`}
-          title={showHidden ? '隐藏点文件' : `显示隐藏文件 (${hiddenCount})`}
+          title={showHidden ? _t("隐藏点文件") : _tt`显示隐藏文件 (${hiddenCount})`}
           onClick={() => setShowHidden((v) => !v)}
         >
-          {showHidden ? '显隐' : '隐藏'}
+          {showHidden ? _t("显隐") : _t("隐藏")}
         </button>
-        <button type="button" class="icon-btn" title="刷新目录" onClick={() => setTick((n) => n + 1)}>
+        <button type="button" class="icon-btn" title={_t("刷新目录")} onClick={() => setTick((n) => n + 1)}>
           ↻
         </button>
       </div>
@@ -609,13 +605,13 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
       <input
         type="search"
         class="search-input compact-search"
-        placeholder="筛选当前目录文件…"
+        placeholder={_t("筛选当前目录文件…")}
         value={search}
         onInput={(e) => setSearch((e.target as HTMLInputElement).value)}
       />
 
       <div class="files-controls">
-        <div class="mini-pills" role="tablist" aria-label="文件筛选">
+        <div class="mini-pills" role="tablist" aria-label={_t("文件筛选")}>
           <button
             type="button"
             role="tab"
@@ -623,8 +619,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
             class={`filter-pill${filterMode === 'all' ? ' on' : ''}`}
             onClick={() => updateState({ filterMode: 'all' })}
           >
-            全部
-          </button>
+            {_t("全部")}</button>
           <button
             type="button"
             role="tab"
@@ -632,7 +627,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
             class={`filter-pill${filterMode === 'today' ? ' on' : ''}`}
             onClick={() => updateState({ filterMode: filterMode === 'today' ? 'all' : 'today' })}
           >
-            今日{todayCount > 0 ? <span class="pill-n">{todayCount}</span> : null}
+            {_t("今日")}{todayCount > 0 ? <span class="pill-n">{todayCount}</span> : null}
           </button>
           {gitFilesList.length > 0 && (
             <button
@@ -642,35 +637,35 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
               class={`filter-pill${filterMode === 'changed' ? ' on' : ''}`}
               onClick={() => updateState({ filterMode: filterMode === 'changed' ? 'all' : 'changed' })}
             >
-              有改动{changedCount > 0 ? <span class="pill-n">{changedCount}</span> : null}
+              {_t("有改动")}{changedCount > 0 ? <span class="pill-n">{changedCount}</span> : null}
             </button>
           )}
         </div>
         <button
           type="button"
           class={`files-sort-btn${sortMode === 'modified' ? ' on' : ''}`}
-          title={sortMode === 'modified' ? '当前按最近修改优先排序，点击切换为按名称排序' : '当前按名称排序，点击切换为最近修改优先'}
+          title={sortMode === 'modified' ? _t("当前按最近修改优先排序，点击切换为按名称排序") : _t("当前按名称排序，点击切换为最近修改优先")}
           onClick={toggleSort}
         >
-          {sortMode === 'modified' ? '最近修改 ↓' : '按名称'}
+          {sortMode === 'modified' ? _t("最近修改 ↓") : _t("按名称")}
         </button>
       </div>
 
       {err && <div class="panel-feedback is-error">{err}</div>}
 
       {loading && entries.length === 0 ? (
-        <div class="empty-hint">正在加载项目文件…</div>
+        <div class="empty-hint">{_t("正在加载项目文件…")}</div>
       ) : filtered.length === 0 ? (
         <div class="empty-hint">
           {search
-            ? `未找到包含“${search}”的文件`
+            ? _tt`未找到包含“${search}”的文件`
             : filterMode === 'today'
-              ? '当前目录今日没有修改记录'
+              ? _t("当前目录今日没有修改记录")
               : filterMode === 'changed'
-                ? '当前目录没有未提交的 Git 改动'
+                ? _t("当前目录没有未提交的 Git 改动")
                 : hiddenCount > 0 && !showHidden
-                  ? `此目录仅有 ${hiddenCount} 个隐藏项，可点击上方“隐藏”按钮显示`
-                  : '空目录'}
+                  ? _tt`此目录仅有 ${hiddenCount} 个隐藏项，可点击上方“隐藏”按钮显示`
+                  : _t("空目录")}
         </div>
       ) : (
         <div class="file-rows">
@@ -684,7 +679,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
               }}
             >
               <span class="file-badge ft-dir">..</span>
-              <span class="file-name">返回上级目录</span>
+              <span class="file-name">{_t("返回上级目录")}</span>
             </button>
           )}
           {filtered.map((entry) => {
@@ -715,25 +710,22 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
                     <span class="file-name-line">
                       <span class="file-name">{entry.name}</span>
                       {tier === 'recent' ? (
-                        <span class="rec-tag is-recent" title={exact ? `刚刚修改：${exact}` : '最近一小时内修改'}>
-                          刚改
-                        </span>
+                        <span class="rec-tag is-recent" title={exact ? _tt`刚刚修改：${exact}` : _t("最近一小时内修改")}>
+                          {_t("刚改")}</span>
                       ) : tier === 'today' ? (
-                        <span class="rec-tag is-today" title={exact ? `今日修改：${exact}` : '今日修改'}>
-                          今日
-                        </span>
+                        <span class="rec-tag is-today" title={exact ? _tt`今日修改：${exact}` : _t("今日修改")}>
+                          {_t("今日")}</span>
                       ) : null}
                       {dirChanges > 0 && (
-                        <span class="git-dir-tag" title={`包含 ${dirChanges} 个未提交改动的文件`}>
-                          {dirChanges} 改
-                        </span>
+                        <span class="git-dir-tag" title={_tt`包含 ${dirChanges} 个未提交改动的文件`}>
+                          {dirChanges} {_t("改")}</span>
                       )}
                     </span>
                     <span class="file-sub">
                       {!entry.dir && formatSize(entry.size) ? <span>{formatSize(entry.size)}</span> : null}
                       {!entry.dir && formatSize(entry.size) && relTime ? <span> · </span> : null}
                       <span class={`file-mtime is-${tier}`} title={exact || undefined}>
-                        {relTime || (entry.dir ? '文件夹' : '')}
+                        {relTime || (entry.dir ? _t("文件夹") : '')}
                       </span>
                     </span>
                   </span>
@@ -743,7 +735,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
                   <button
                     type="button"
                     class={`git-st-btn st-${gitCode}`}
-                    title={`${GIT_STATUS_TITLE[gitFile.status] || 'Git 改动'}${onOpenDiff ? ' · 点击查看 Diff' : ''}`}
+                    title={`${GIT_STATUS_TITLE[gitFile.status] || _t("Git 改动")}${onOpenDiff ? _t(" · 点击查看 Diff") : ''}`}
                     disabled={!onOpenDiff}
                     onClick={() => onOpenDiff?.({ project: browseDir, worktree: activeWorktree, file: gitFile })}
                   >
@@ -754,7 +746,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
                   <button
                     type="button"
                     class="file-quick-expand"
-                    title="在主区域大屏预览"
+                    title={_t("在主区域大屏预览")}
                     onClick={() => {
                       const target = { dir: browseDir, path: folderPath, name: entry.name };
                       updateState({ previewTarget: target });
@@ -769,7 +761,7 @@ export function FileExplorer({ scopeKey, workspaces, activeProject, worktree = '
           })}
         </div>
       )}
-      {more && <div class="muted-code" style={{ textAlign: 'center' }}>目录项较多，已显示前 3000 项</div>}
+      {more && <div class="muted-code" style={{ textAlign: 'center' }}>{_t("目录项较多，已显示前 3000 项")}</div>}
     </div>
   );
 }

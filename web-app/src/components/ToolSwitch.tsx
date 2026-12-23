@@ -3,6 +3,7 @@ import * as act from '../runtime/actions';
 import { fetchTeamModels } from '../runtime/api';
 import { isChatTool, type Thread } from '../runtime/threads';
 import { toolBadgeStyle, toolLabel, toolMeta, toolShort, type DeviceInfo, type ToolModelOption } from '../runtime/types';
+import { _t, _tt } from '../runtime/i18n';
 
 // The models each tool offers, kept for instant rendering and refreshed whenever the switcher opens.
 let lastCatalog: Record<string, ToolModelOption[]> | null = null;
@@ -78,8 +79,8 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
   if (!isChatTool(thread.tool, features)) return null;
   const canModel = ['chat', 'idle'].includes(thread.runtime);
   const supported = features.includes('teams-models') && (thread.runtime === 'idle' || !!thread.team || features.includes('chat-model'));
-  const modelReason = !canModel ? '请在运行这段对话的窗口切换模型' : !supported ? '请更新电脑端和中转后再选择模型' :
-    blocked ? '这一轮结束、待发送消息处理完后再切换' : '';
+  const modelReason = !canModel ? _t("请在运行这段对话的窗口切换模型") : !supported ? _t("请更新电脑端和中转后再选择模型") :
+    blocked ? _t("这一轮结束、待发送消息处理完后再切换") : '';
 
   const canSwitchAi = Boolean(thread.project && features.includes('chat') && (features.includes('handover') || thread.team));
   const availableTools = canSwitchAi
@@ -89,11 +90,11 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
   const isCurrentTool = activeTool === thread.tool;
   const list = allModels ? (allModels[activeTool] || []) : null;
 
-  const labelOf = (tool: string, id: string) => (id ? allModels?.[tool]?.find((m) => m.id === id)?.label || id : '工具默认');
+  const labelOf = (tool: string, id: string) => (id ? allModels?.[tool]?.find((m) => m.id === id)?.label || id : _t("工具默认"));
   const left = (tool: string) => {
     const q = (device?.quotas || []).find((one) => one.tool === tool);
     const all = q?.windows || [], main = all.filter((w) => !w.group), pool = main.length ? main : all;
-    return pool.length ? `剩余 ${Math.round(Math.min(...pool.map((w) => Math.max(0, Math.min(100, 100 - (Number(w.used) || 0))))))}%` : '';
+    return pool.length ? _tt`剩余 ${Math.round(Math.min(...pool.map((w) => Math.max(0, Math.min(100, 100 - (Number(w.used) || 0))))))}%` : '';
   };
 
   const run = async (key: string, work: () => Promise<void>) => {
@@ -104,7 +105,7 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
       await work();
       setOpen(false);
     } catch (err: any) {
-      setProblem(err?.message || '没有完成');
+      setProblem(err?.message || _t("没有完成"));
     } finally {
       setGoing('');
     }
@@ -130,14 +131,14 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
       onHandOff();
       return;
     }
-    if (!thread.session) return setProblem('发出第一条消息后才能换 AI');
-    if (blocked) return setProblem('这一轮结束、待发送消息处理完后再换 AI');
-    if (!features.includes('handover')) return setProblem('请更新电脑端后再切换 AI');
+    if (!thread.session) return setProblem(_t("发出第一条消息后才能换 AI"));
+    if (blocked) return setProblem(_t("这一轮结束、待发送消息处理完后再换 AI"));
+    if (!features.includes('handover')) return setProblem(_t("请更新电脑端后再切换 AI"));
     onStageSwitch({ tool: activeTool, model: id, effort: '' });
     setOpen(false);
   };
 
-  const models = [{ id: '', label: '工具默认' } as ToolModelOption, ...(list || []).filter((m) => m.id)];
+  const models = [{ id: '', label: _t("工具默认") } as ToolModelOption, ...(list || []).filter((m) => m.id)];
   if (isCurrentTool && current && list && !list.some((m) => m.id === current)) {
     models.push({ id: current, label: current } as ToolModelOption);
   }
@@ -146,7 +147,7 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
   const shownModel = pending ? pending.model : current;
   const meta = toolMeta(shownTool);
   const btnText = pending
-    ? `${shownModel ? labelOf(shownTool, shownModel) : toolLabel(shownTool)} · 接续`
+    ? _tt`${shownModel ? labelOf(shownTool, shownModel) : toolLabel(shownTool)} · 接续`
     : (current ? labelOf(thread.tool, current) : toolLabel(thread.tool));
   const quotaText = left(activeTool);
 
@@ -157,7 +158,7 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
         class={`tool-switch-btn${pending ? ' is-staged' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={`${toolLabel(shownTool)} · ${shownModel ? labelOf(shownTool, shownModel) : '工具默认'}`}
+        title={`${toolLabel(shownTool)} · ${shownModel ? labelOf(shownTool, shownModel) : _t("工具默认")}`}
         onClick={() =>
           setOpen((v) => {
             const next = !v;
@@ -178,7 +179,7 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
       {open && (
         <div class="tool-switch-pop" role="menu">
           {availableTools.length > 1 && (
-            <div class="tsp-tools" role="tablist" aria-label="选择 AI">
+            <div class="tsp-tools" role="tablist" aria-label={_t("选择 AI")}>
               {availableTools.map((tool) => {
                 const tm = toolMeta(tool);
                 const on = tool === activeTool;
@@ -207,10 +208,10 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
           {!isCurrentTool && thread.team ? (
             <button type="button" role="menuitem" class="tsp-row" onClick={() => pickOtherTool('')}>
               <span class="tool-mark" style={toolBadgeStyle(activeTool)}>{toolMeta(activeTool).mono}</span>
-              <span class="tsp-label">在协作中交给 {toolLabel(activeTool)}</span>
+              <span class="tsp-label">{_t("在协作中交给")}{' '}{toolLabel(activeTool)}</span>
             </button>
           ) : list === null ? (
-            <div class="tsp-note">正在读取可选模型…</div>
+            <div class="tsp-note">{_t("正在读取可选模型…")}</div>
           ) : (
             models.map((m) => {
               const checked = isCurrentTool
@@ -228,7 +229,7 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
                   onClick={() => (isCurrentTool ? pickSameTool(m.id) : pickOtherTool(m.id))}
                 >
                   <span class="tsp-label">{m.label || m.id}</span>
-                  <span class="tsp-end">{going === `m:${m.id}` ? '正在切换…' : checked ? '✓' : ''}</span>
+                  <span class="tsp-end">{going === `m:${m.id}` ? _t("正在切换…") : checked ? '✓' : ''}</span>
                 </button>
               );
             })
@@ -237,12 +238,12 @@ export function ToolSwitch({ thread, device, blocked, pending, onStageSwitch, on
           {!isCurrentTool && !thread.team && list !== null && (
             <div class="tsp-note">
               {!thread.session
-                ? '发出第一条消息后才能换 AI'
+                ? _t("发出第一条消息后才能换 AI")
                 : blocked
-                  ? '这一轮结束、待发送消息处理完后再换 AI'
+                  ? _t("这一轮结束、待发送消息处理完后再换 AI")
                   : features.includes('handover')
-                    ? `选择模型后，下一条消息由 ${toolLabel(activeTool)} 在当前对话继续`
-                    : '请更新电脑端后再切换 AI'}
+                    ? _tt`选择模型后，下一条消息由 ${toolLabel(activeTool)} 在当前对话继续`
+                    : _t("请更新电脑端后再切换 AI")}
             </div>
           )}
           {problem && <div class="tsp-note bad">{problem}</div>}

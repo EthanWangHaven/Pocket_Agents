@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { runtimeLabel, type Thread } from '../runtime/threads';
 import { toolBadgeStyle, toolMeta } from '../runtime/types';
 import { Dialog } from './Dialog';
+import { _t, _tt } from '../runtime/i18n';
 
 interface Props {
   title: string;
@@ -49,10 +50,10 @@ export function EndThreadsDialog({ title, threads, skipped = 0, busy = false, on
 
   const allSelectedAreIdle = selected.length > 0 && selectedActive.length === 0;
   const confirmLabel = busy
-    ? '正在关闭…'
+    ? _t("正在关闭…")
     : allSelectedAreIdle
-      ? `关闭 ${selected.length} 个对话`
-      : `结束 ${selected.length} 个对话`;
+      ? _tt`关闭 ${selected.length} 个对话`
+      : _tt`结束 ${selected.length} 个对话`;
 
   return (
     <Dialog
@@ -63,8 +64,7 @@ export function EndThreadsDialog({ title, threads, skipped = 0, busy = false, on
       foot={
         <>
           <button type="button" class="btn quiet" disabled={busy} onClick={onClose}>
-            取消
-          </button>
+            {_t("取消")}</button>
           <span class="grow" />
           {selectedActive.length > 0 && selectedIdle.length > 0 && (
             <button
@@ -72,9 +72,9 @@ export function EndThreadsDialog({ title, threads, skipped = 0, busy = false, on
               class="btn quiet"
               disabled={busy}
               onClick={() => onConfirm(selectedIdle)}
-              title="保留正在运行或等待确认的对话，仅关闭空闲已打开的对话"
+              title={_t("保留正在运行或等待确认的对话，仅关闭空闲已打开的对话")}
             >
-              仅关闭空闲 ({selectedIdle.length})
+              {_t("仅关闭空闲 (")}{selectedIdle.length})
             </button>
           )}
           <button
@@ -91,26 +91,26 @@ export function EndThreadsDialog({ title, threads, skipped = 0, busy = false, on
       <div class="end-dlg">
         <p class="end-dlg-note">
           {selectedActive.length > 0 && selectedIdle.length > 0
-            ? `已选 ${selected.length} 个对话：其中 ${selectedActive.length} 个正在执行或待确认，${selectedIdle.length} 个处于空闲待命。关闭后所有对话记录都会保留，之后可随时接着聊。`
+            ? _tt`已选 ${selected.length} 个对话：其中 ${selectedActive.length} 个正在执行或待确认，${selectedIdle.length} 个处于空闲待命。关闭后所有对话记录都会保留，之后可随时接着聊。`
             : selectedActive.length > 0
-              ? `已选 ${selected.length} 个正在执行或待确认的对话。结束会中断当前这一轮，但对话记录会完整保留，之后可随时继续。`
-              : `已选 ${selected.length} 个空闲已打开的对话。关闭后对话记录会完整保留，之后发消息即可继续。`}
+              ? _tt`已选 ${selected.length} 个正在执行或待确认的对话。结束会中断当前这一轮，但对话记录会完整保留，之后可随时继续。`
+              : _tt`已选 ${selected.length} 个空闲已打开的对话。关闭后对话记录会完整保留，之后发消息即可继续。`}
         </p>
-        {skipped > 0 && <div class="end-dlg-skip">已自动跳过 {skipped} 个未运行或由其它应用管理的对话。</div>}
+        {skipped > 0 && <div class="end-dlg-skip">{_t("已自动跳过")}{' '}{skipped} {_t("个未运行或由其它应用管理的对话。")}</div>}
 
         {threads.length > 1 && (
           <div class="end-dlg-bar">
             <span class="end-dlg-count">
-              保留不需要关闭的对话可取消勾选（已选 {selected.length}/{threads.length}）
+              {_t("保留不需要关闭的对话可取消勾选（已选")}{' '}{selected.length}/{threads.length}）
             </span>
             <span class="end-dlg-bar-acts">
               {allIdle.length > 0 && allIdle.length < threads.length && (
                 <button type="button" class="link-btn" disabled={busy} onClick={selectIdleOnly}>
-                  仅选空闲 ({allIdle.length})
+                  {_t("仅选空闲 (")}{allIdle.length})
                 </button>
               )}
               <button type="button" class="link-btn" disabled={busy} onClick={selectAll}>
-                {allChecked ? '全不选' : '全选'}
+                {allChecked ? _t("全不选") : _t("全选")}
               </button>
             </span>
           </div>
@@ -122,7 +122,7 @@ export function EndThreadsDialog({ title, threads, skipped = 0, busy = false, on
             const on = !!checked[t.key];
             const active = isActiveThread(t);
             const place = runtimeLabel(t);
-            const stText = t.needs === 'confirm' ? '等你确认' : t.busy ? '运行中' : place ? `已打开 · ${place}` : '已打开';
+            const stText = t.needs === 'confirm' ? _t("等你确认") : t.busy ? _t("运行中") : place ? _tt`已打开 · ${place}` : _t("已打开");
             const stCls = t.needs === 'confirm' ? 'need-confirm' : t.busy ? 'st-busy' : 'st-open';
             return (
               <label key={t.key} class={`end-dlg-row${on ? ' is-on' : ''}${active ? ' is-active' : ''}`} role="listitem">

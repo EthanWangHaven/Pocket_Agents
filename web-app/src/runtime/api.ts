@@ -12,6 +12,7 @@ import type {
   ProjectScriptEntry,
   ToolModelOption,
 } from './types';
+import { _t, _tt } from './i18n';
 
 function resolveBase(): string {
   try {
@@ -58,7 +59,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     data = {};
   }
   if (!resp.ok) {
-    throw new ApiError(resp.status, data?.error || `请求失败（HTTP ${resp.status}）`);
+    throw new ApiError(resp.status, data?.error || _tt`请求失败（HTTP ${resp.status}）`);
   }
   return data as T;
 }
@@ -137,7 +138,7 @@ export async function terminalOp(payload: Record<string, unknown>): Promise<any>
   const rpcResult = await getConsoleRpcHub(API_BASE).tryCall<any>('terminal.op', { id, ...payload }, 30_000);
   if (rpcResult !== null) {
     if (rpcResult?.error) throw new ApiError(400, rpcResult.error);
-    if (rpcResult?.state === 'queued') throw new ApiError(504, '电脑没有响应，请确认电脑端程序在运行');
+    if (rpcResult?.state === 'queued') throw new ApiError(504, _t("电脑没有响应，请确认电脑端程序在运行"));
     return rpcResult;
   }
   const body = JSON.stringify({ id, ...payload });
@@ -147,7 +148,7 @@ export async function terminalOp(payload: Record<string, unknown>): Promise<any>
     result = await requestJson('/api/terminal', { method: 'POST', body });
   }
   if (result?.error) throw new ApiError(400, result.error);
-  if (result?.state === 'queued') throw new ApiError(504, '电脑没有响应，请确认电脑端程序在运行');
+  if (result?.state === 'queued') throw new ApiError(504, _t("电脑没有响应，请确认电脑端程序在运行"));
   return result;
 }
 
@@ -364,7 +365,7 @@ export async function fetchThreadHistoryWindow(
     items: ChatChunk[];
     has_more: boolean;
   }>('thread.history', { terminal: terminalId, limit, beforeSeq }, 12_000);
-  if (!Array.isArray(res?.items)) throw new Error('暂时无法读取更早的对话记录');
+  if (!Array.isArray(res?.items)) throw new Error(_t("暂时无法读取更早的对话记录"));
   return res;
 }
 
@@ -568,8 +569,8 @@ declare global {
 /** Uploads a chat attachment into .remote-ai/attachments/ using the existing chunked /api/files protocol. */
 export async function uploadAttachment(dir: string, file: File, allowFiles: boolean): Promise<string> {
   const name = window.RemoteAttachmentNames.storedName(file, allowFiles);
-  if (!name) throw new Error('此电脑仅支持 PNG、JPG、WebP 或 GIF 图片');
-  if (file.size > 20 * 1024 * 1024) throw new Error('单个附件不能超过 20 MB');
+  if (!name) throw new Error(_t("此电脑仅支持 PNG、JPG、WebP 或 GIF 图片"));
+  if (file.size > 20 * 1024 * 1024) throw new Error(_t("单个附件不能超过 20 MB"));
   const relPath = `.remote-ai/attachments/${name}`;
   const upload = opId();
   const buf = new Uint8Array(await file.arrayBuffer());

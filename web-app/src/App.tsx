@@ -13,6 +13,7 @@ import {
   canRestart,
   canStop,
   canTakeOver,
+  limitSessions,
   loadPinned,
   loadSeen,
   savePinned,
@@ -33,13 +34,15 @@ import { HandoffDialog } from './components/HandoffDialog';
 import { Home, type HomeView } from './components/Home';
 import { Inspector, type InspectorTab } from './components/Inspector';
 import { NewThread } from './components/NewThread';
+import { Onboarding } from './components/Onboarding';
 import { SettingsDialog } from './components/SettingsDialog';
-import { Sidebar, type SideGroupMode, type SideNavSection } from './components/Sidebar';
+import { Sidebar, SideToggleIcon, type SideGroupMode, type SideNavSection } from './components/Sidebar';
 import { SharedTooltipHost } from './components/SharedTooltip';
 import { TeamView } from './components/TeamView';
 import { TerminalPanel } from './components/TerminalPanel';
 import { ThreadView } from './components/ThreadView';
 import { notifyShellPagePainted, registerSwapSafetyProbe } from './runtime/uiPrimitives';
+import { _t, _tt } from './runtime/i18n';
 
 /** What the middle of the window shows. */
 type Center =
@@ -62,6 +65,14 @@ function normalizeSkin(name: string | null): string {
 
 export function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  // The first-run guide is shown once per installation: after it is finished (or skipped) it never returns.
+  const [onboarded, setOnboarded] = useState<boolean>(() => {
+    try { return localStorage.getItem('rcli-onboarded') === '1'; } catch { return false; }
+  });
+  const finishOnboarding = () => {
+    try { localStorage.setItem('rcli-onboarded', '1'); } catch { /* kept for this window only */ }
+    setOnboarded(true);
+  };
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
@@ -112,8 +123,25 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [narrowList, setNarrowList] = useState(true);
   const [sideWidth, setSideWidth] = useState(() => Number(localStorage.getItem('rcli-side-w')) || 284);
+  const [sideCollapsed, setSideCollapsed] = useState(() => {
+    try { return localStorage.getItem('rcli-side-collapsed') === '1'; } catch { return false; }
+  });
+  const toggleSide = () => {
+    setSideCollapsed((v) => {
+      const next = !v;
+      try { localStorage.setItem('rcli-side-collapsed', next ? '1' : '0'); } catch { /* window only */ }
+      return next;
+    });
+  };
   const [inspWidth, setInspWidth] = useState(() => Number(localStorage.getItem('rcli-insp-w')) || 380);
   const [skin, setSkin] = useState(initialSkin);
+  const [sessionLimit, setSessionLimit] = useState<string>(() => {
+    try { return localStorage.getItem('rcli-max-sessions') || 'all'; } catch { return 'all'; }
+  });
+  const changeSessionLimit = (value: string) => {
+    setSessionLimit(value);
+    try { localStorage.setItem('rcli-max-sessions', value); } catch { /* window only */ }
+  };
   const [changesRefreshNonce, setChangesRefreshNonce] = useState(0);
   const [dismissedTabs, setDismissedTabs] = useState<Record<string, boolean>>({});
   const composerDirtyRef = useRef(false);
@@ -144,7 +172,7 @@ export function App() {
       try {
         await bootstrapAuthFromHash();
       } catch (e: any) {
-        setLoginError(e?.message || '自动登录失败');
+        setLoginError(e?.message || _t("自动登录失败"));
       }
       try {
         setSignedIn(!!(await checkSession()).signed_in);
@@ -219,7 +247,8 @@ export function App() {
     });
   }, [envId]);
 
-  const model = useMemo(() => buildThreads(device, terminals, records, seen, pinned), [device, terminals, records, seen, pinned]);
+  const limitedRecords = useMemo(() => limitSessions(records, sessionLimit === 'all' ? 0 : Number(sessionLimit) || 0), [records, sessionLimit]);
+  const model = useMemo(() => buildThreads(device, terminals, limitedRecords, seen, pinned), [device, terminals, limitedRecords, seen, pinned]);
   const features = device?.features || [];
 
   const findThread = (key: string, terminal: string): Thread | null =>
@@ -451,7 +480,7 @@ export function App() {
       if (done) say(done);
       refresh();
     } catch (err: any) {
-      say(err?.message || '没有完成', true);
+      say(err?.message || _t("没有完成"), true);
     }
   };
 
@@ -465,7 +494,7 @@ export function App() {
     const id = await act.restart(t, features);
     const nextKey = t.session ? t.key : `t:${id}`;
     setSel({ key: nextKey, terminal: id });
-    say('已重启对话进程，冷加载配置已重新读取');
+    say(_t("已重启对话进程，冷加载配置已重新读取"));
     refresh();
   };
 
@@ -478,13 +507,13 @@ export function App() {
     const end = canEnd(t);
     const handOff = canHandOff(t, features, model.all);
     const archive = canArchive(t);
-    const items: MenuItem[] = [{ label: '打开', run: () => open(t) }];
-    if (current && current.key !== t.key) items.push({ label: '在右侧分屏打开', run: () => setSplit(t.key) });
-    items.push(SEP, { label: t.team ? '在协作中换 AI…' : '转发给其他对话…', disabled: handOff.ok ? false : handOff.why, run: () => setHandoff(t.key) });
+    const items: MenuItem[] = [{ label: _t("打开"), run: () => open(t) }];
+    if (current && current.key !== t.key) items.push({ label: _t("在右侧分屏打开"), run: () => setSplit(t.key) });
+    items.push(SEP, { label: t.team ? _t("在协作中换 AI…") : _t("转发给其他对话…"), disabled: handOff.ok ? false : handOff.why, run: () => setHandoff(t.key) });
     if (t.runtime === 'chat' || t.runtime === 'screen') {
       items.push({
-        label: '重启对话',
-        hint: '重读 MCP / 规则等配置',
+        label: _t("重启对话"),
+        hint: _t("重读 MCP / 规则等配置"),
         disabled: restart.ok ? false : restart.why,
         run: () => attempt(() => (open(t), restartThread(t))),
       });
@@ -492,7 +521,7 @@ export function App() {
     if (['claude', 'codex'].includes(t.tool) && t.runtime !== 'elsewhere') {
       const to = reopen.to || (t.runtime === 'chat' ? 'screen' : 'chat');
       items.push({
-        label: to === 'screen' ? '在终端界面中继续' : '以对话方式继续',
+        label: to === 'screen' ? _t("在终端界面中继续") : _t("以对话方式继续"),
         disabled: reopen.ok ? false : reopen.why,
         run: () => attempt(() => (open(t), reopenThread(t, to))),
       });
@@ -500,17 +529,27 @@ export function App() {
     if (t.runtime === 'elsewhere') {
       const take = canTakeOver(t);
       items.push({
-        label: '接管到这里',
-        hint: '结束电脑上的窗口',
+        label: _t("接管到这里"),
+        hint: _t("结束电脑上的窗口"),
         disabled: take.ok ? false : take.why,
         run: () => attempt(async () => openTerminal(await act.takeOver(t))),
       });
     }
+    if (t.tool === 'claude' && t.session && features.includes('claude-desktop-resume')
+      && (t.runtime === 'idle' || (t.runtime === 'chat' && Boolean(t.preview)))) {
+      const busyNow = Boolean(t.busy) || t.needs === 'confirm';
+      items.push({
+        label: _t("在 Claude 桌面端打开"),
+        hint: busyNow ? _t("这轮结束后才能打开") : _t("导入同一段对话"),
+        disabled: busyNow ? _t("这轮结束后才能打开") : false,
+        run: () => attempt(() => act.openInClaudeDesktop(t), _t("已在 Claude 桌面端打开")),
+      });
+    }
     items.push(SEP);
-    items.push({ label: '停止这一轮', disabled: stop.ok ? false : stop.why, run: () => attempt(() => act.stop(t), '已请求停止') });
+    items.push({ label: _t("停止这一轮"), disabled: stop.ok ? false : stop.why, run: () => attempt(() => act.stop(t), _t("已请求停止")) });
     items.push({
-      label: '结束',
-      hint: '记录会保留',
+      label: _t("结束"),
+      hint: _t("记录会保留"),
       danger: true,
       disabled: end.ok ? false : end.why,
       run: () => quickEndThread(t),
@@ -518,30 +557,30 @@ export function App() {
     const otherEndable = model.all.filter((x) => x.key !== t.key && canEnd(x).ok);
     if (otherEndable.length > 0) {
       items.push({
-        label: `结束其它运行对话 (${otherEndable.length})`,
-        hint: '保留当前，记录均保留',
+        label: _tt`结束其它运行对话 (${otherEndable.length})`,
+        hint: _t("保留当前，记录均保留"),
         danger: true,
-        run: () => requestBatchEnd(otherEndable, '结束其它运行对话'),
+        run: () => requestBatchEnd(otherEndable, _t("结束其它运行对话")),
       });
     }
     items.push(SEP);
-    if (t.record) items.push({ label: t.pinned ? '取消置顶' : '置顶', run: () => attempt(() => act.mark(t, { pinned: !t.pinned })) });
-    if (t.needs === 'done' || t.needs === 'failed') items.push({ label: '标为已读', run: () => markSeen([t]) });
-    items.push({ label: '归档', disabled: archive.ok ? false : archive.why, run: () => attempt(() => act.mark(t, { hidden: true, pinned: false }), '已归档') });
-    if (t.session) items.push(SEP, { label: '复制会话编号', run: () => navigator.clipboard?.writeText(t.session).then(() => say('已复制')) });
+    if (t.record) items.push({ label: t.pinned ? _t("取消置顶") : _t("置顶"), run: () => attempt(() => act.mark(t, { pinned: !t.pinned })) });
+    if (t.needs === 'done' || t.needs === 'failed') items.push({ label: _t("标为已读"), run: () => markSeen([t]) });
+    items.push({ label: _t("归档"), disabled: archive.ok ? false : archive.why, run: () => attempt(() => act.mark(t, { hidden: true, pinned: false }), _t("已归档")) });
+    if (t.session) items.push(SEP, { label: _t("复制会话编号"), run: () => navigator.clipboard?.writeText(t.session).then(() => say(_t("已复制"))) });
     return items;
   };
 
   const requestBatchEnd = (many: Thread[], title?: string) => {
     const endable = many.filter((t) => canEnd(t).ok);
     if (endable.length === 0) {
-      say('所选对话没有可结束的运行项', true);
+      say(_t("所选对话没有可结束的运行项"), true);
       return;
     }
     const skipped = many.length - endable.length;
     const allIdle = endable.every((t) => !t.busy && t.needs !== 'confirm');
     setEndConfirm({
-      title: title || (endable.length === 1 ? `结束“${endable[0].title}”` : allIdle ? '批量关闭空闲对话' : '批量结束运行对话'),
+      title: title || (endable.length === 1 ? _tt`结束“${endable[0].title}”` : allIdle ? _t("批量关闭空闲对话") : _t("批量结束运行对话")),
       threads: endable,
       skipped,
     });
@@ -582,12 +621,12 @@ export function App() {
         const allIdle = targets.every((t) => !t.busy && t.needs !== 'confirm');
         say(
           targets.length === 1
-            ? `${allIdle ? '已关闭' : '已结束'}“${targets[0].title}”，记录已保留`
-            : `${allIdle ? '已关闭' : '已结束'} ${targets.length} 个对话，记录已保留`,
+            ? _tt`${allIdle ? _t("已关闭") : _t("已结束")}“${targets[0].title}”，记录已保留`
+            : _tt`${allIdle ? _t("已关闭") : _t("已结束")} ${targets.length} 个对话，记录已保留`,
         );
       } else {
         setPicked(Object.fromEntries(failed.map((t) => [t.key, true])));
-        say(`${succeeded.length} 个已结束，${failed.length} 个未能结束`, true);
+        say(_tt`${succeeded.length} 个已结束，${failed.length} 个未能结束`, true);
       }
       refresh();
     } finally {
@@ -607,10 +646,10 @@ export function App() {
           delete next[t.key];
           return next;
         });
-      }, `已关闭“${t.title}”，记录已保留`);
+      }, _tt`已关闭“${t.title}”，记录已保留`);
       return;
     }
-    requestBatchEnd([t], '结束运行中的对话');
+    requestBatchEnd([t], _t("结束运行中的对话"));
   };
 
   const closeTopTab = (t: Thread) => {
@@ -625,7 +664,7 @@ export function App() {
     }
     setDismissedTabs((prev) => ({ ...prev, [t.key]: true }));
     navigateAwayFrom(new Set([t.key]));
-    say('已从顶部标签栏关闭（原窗口仍在电脑上运行）');
+    say(_t("已从顶部标签栏关闭（原窗口仍在电脑上运行）"));
   };
 
   const runBatchAction = (action: 'stop' | 'read' | 'archive' | 'end', many: Thread[]) => {
@@ -634,7 +673,7 @@ export function App() {
       markSeen(many);
       setPicked({});
       setSideSelect(false);
-      say(`已将 ${many.length} 个对话标为已读`);
+      say(_tt`已将 ${many.length} 个对话标为已读`);
       return;
     }
     if (action === 'end') {
@@ -653,14 +692,14 @@ export function App() {
         });
         setPicked({});
         setSideSelect(false);
-        if (failed) throw new Error(`${list.length - failed} 个完成，${failed} 个没有完成`);
+        if (failed) throw new Error(_tt`${list.length - failed} 个完成，${failed} 个没有完成`);
       }, done);
     if (action === 'stop') {
       const stoppable = many.filter((t) => canStop(t).ok);
-      if (stoppable.length) all(stoppable, act.stop, '已请求停止');
+      if (stoppable.length) all(stoppable, act.stop, _t("已请求停止"));
     } else if (action === 'archive') {
       const archivable = many.filter((t) => canArchive(t).ok);
-      if (archivable.length) all(archivable, (t) => act.mark(t, { hidden: true, pinned: false }), '已归档');
+      if (archivable.length) all(archivable, (t) => act.mark(t, { hidden: true, pinned: false }), _t("已归档"));
     }
   };
 
@@ -669,19 +708,19 @@ export function App() {
     const endable = many.filter((t) => canEnd(t).ok);
     const archivable = many.filter((t) => canArchive(t).ok);
     return [
-      { label: `已选 ${many.length} 个对话`, disabled: ' ' },
+      { label: _tt`已选 ${many.length} 个对话`, disabled: ' ' },
       SEP,
-      { label: `停止 ${stoppable.length} 个`, disabled: stoppable.length ? false : '没有在执行的', run: () => runBatchAction('stop', many) },
+      { label: _tt`停止 ${stoppable.length} 个`, disabled: stoppable.length ? false : _t("没有在执行的"), run: () => runBatchAction('stop', many) },
       {
-        label: `结束 ${endable.length} 个`,
+        label: _tt`结束 ${endable.length} 个`,
         danger: true,
-        disabled: endable.length ? false : '没有可以结束的',
+        disabled: endable.length ? false : _t("没有可以结束的"),
         run: () => runBatchAction('end', many),
       },
-      { label: '标为已读', run: () => runBatchAction('read', many) },
-      { label: `归档 ${archivable.length} 个`, disabled: archivable.length ? false : '只能归档没有运行的', run: () => runBatchAction('archive', many) },
+      { label: _t("标为已读"), run: () => runBatchAction('read', many) },
+      { label: _tt`归档 ${archivable.length} 个`, disabled: archivable.length ? false : _t("只能归档没有运行的"), run: () => runBatchAction('archive', many) },
       SEP,
-      { label: '取消选择', run: () => setPicked({}) },
+      { label: _t("取消选择"), run: () => setPicked({}) },
     ];
   };
 
@@ -691,38 +730,38 @@ export function App() {
     const projEndable = projThreads.filter((t) => canEnd(t).ok);
     const projIdleEndable = projEndable.filter((t) => !t.busy && t.needs !== 'confirm');
     const items: MenuItem[] = [
-      { label: '新建对话', run: () => newThread(name) },
-      { label: '打开终端', run: () => attempt(async () => {
+      { label: _t("新建对话"), run: () => newThread(name) },
+      { label: _t("打开终端"), run: () => attempt(async () => {
           const id = await act.openShell(name);
           setTermFocus(id);
           setTermOpen(true);
         }) },
       SEP,
-      { label: '查看改动', run: () => showInspector('changes', name) },
-      { label: '浏览文件', run: () => showInspector('files', name) },
+      { label: _t("查看改动"), run: () => showInspector('changes', name) },
+      { label: _t("浏览文件"), run: () => showInspector('files', name) },
     ];
     if (projEndable.length > 0) {
       items.push(SEP);
       if (projIdleEndable.length > 0) {
         items.push({
-          label: `关闭空闲对话 (${projIdleEndable.length})`,
-          hint: '记录会保留',
-          run: () => requestBatchEnd(projIdleEndable, `关闭“${name}”中的空闲对话`),
+          label: _tt`关闭空闲对话 (${projIdleEndable.length})`,
+          hint: _t("记录会保留"),
+          run: () => requestBatchEnd(projIdleEndable, _tt`关闭“${name}”中的空闲对话`),
         });
       }
       if (projEndable.length !== projIdleEndable.length) {
         items.push({
-          label: `结束全部运行对话 (${projEndable.length})`,
-          hint: '记录会保留',
+          label: _tt`结束全部运行对话 (${projEndable.length})`,
+          hint: _t("记录会保留"),
           danger: true,
-          run: () => requestBatchEnd(projEndable, `结束“${name}”下的运行对话`),
+          run: () => requestBatchEnd(projEndable, _tt`结束“${name}”下的运行对话`),
         });
       }
     }
     items.push(
       SEP,
       {
-        label: pinned[name] ? '取消置顶' : '置顶',
+        label: pinned[name] ? _t("取消置顶") : _t("置顶"),
         run: () =>
           setPinned((prev) => {
             const next = { ...prev, [name]: !prev[name] };
@@ -732,11 +771,11 @@ export function App() {
           }),
       },
       {
-        label: '从列表移除',
-        hint: '不删除文件',
+        label: _t("从列表移除"),
+        hint: _t("不删除文件"),
         danger: true,
-        disabled: info?.fixed && !features.includes('projects') ? '写在电脑端配置文件里' : false,
-        run: () => window.confirm(`把“${name}”从项目列表里移除？文件夹和对话记录都不会删除。`) && attempt(() => terminalOp({ action: 'project_remove', name }), '已移除'),
+        disabled: info?.fixed && !features.includes('projects') ? _t("写在电脑端配置文件里") : false,
+        run: () => window.confirm(_tt`把“${name}”从项目列表里移除？文件夹和对话记录都不会删除。`) && attempt(() => terminalOp({ action: 'project_remove', name }), _t("已移除")),
       },
     );
     return items;
@@ -926,7 +965,8 @@ export function App() {
     window.addEventListener('mouseup', up);
   };
 
-  if (signedIn === null) return <div class="boot">正在连接电脑…</div>;
+  if (!onboarded) return <Onboarding device={device} onDone={finishOnboarding} />;
+  if (signedIn === null) return <div class="boot">{_t("正在连接电脑…")}</div>;
   if (!signedIn) {
     return (
       <div class="boot">
@@ -944,7 +984,7 @@ export function App() {
               setPassword('');
               setSignedIn(true);
             } catch (err: any) {
-              setLoginError(err?.message || '密码不正确');
+              setLoginError(err?.message || _t("密码不正确"));
             } finally {
               loginPending.current = false;
               setLoggingIn(false);
@@ -952,11 +992,11 @@ export function App() {
           }}
         >
           <h1>Pocket Agents</h1>
-          <p>输入电脑端窗口里显示的访问密码。</p>
-          <input type="password" aria-label="访问密码" placeholder="访问密码" autoComplete="current-password" value={password} readOnly={loggingIn} onInput={(e) => setPassword(e.currentTarget.value)} required />
+          <p>{_t("输入电脑端窗口里显示的访问密码。")}</p>
+          <input type="password" aria-label={_t("访问密码")} placeholder={_t("访问密码")} autoComplete="current-password" value={password} readOnly={loggingIn} onInput={(e) => setPassword(e.currentTarget.value)} required />
           {loginError && <div class="banner bad" role="alert">{loginError}</div>}
           <button type="submit" class="btn primary" disabled={loggingIn || !password.trim()}>
-            {loggingIn ? '正在验证…' : '进入'}
+            {loggingIn ? _t("正在验证…") : _t("进入")}
           </button>
         </form>
       </div>
@@ -990,7 +1030,7 @@ export function App() {
         onHandOff={() => setHandoff(t.key)}
         onHandedTo={(terminal) => {
           openTerminal(terminal);
-          say('已切换 AI 继续');
+          say(_t("已切换 AI 继续"));
         }}
         onOpenTerminal={openTerminal}
         onOpenFiles={() => showInspector('files', isSplit ? t.project : '')}
@@ -1003,6 +1043,7 @@ export function App() {
           else setSel({ key: `t:${terminal}`, terminal });
           refresh();
         }}
+        onToast={say}
       />
     );
   };
@@ -1012,6 +1053,7 @@ export function App() {
     middle = (
       <BoardView
         model={model}
+        features={features}
         onOpen={open}
         onNew={newThread}
         onChanged={refresh}
@@ -1055,7 +1097,7 @@ export function App() {
             ? (formatted) => {
                 setInsert({ nonce: Date.now(), text: formatted, mode: 'return' });
                 setCenter({ kind: 'thread' });
-                say('已将审查批注填入输入框');
+                say(_t("已将审查批注填入输入框"));
               }
             : undefined
         }
@@ -1130,8 +1172,15 @@ export function App() {
     : null;
 
   return (
-    <div class={`shell${narrowList ? ' show-list' : ' show-main'}`}>
-      <div class="col-side" style={{ width: `calc(${sideWidth}px + var(--rail-width))` }}>
+    <div class={`shell${narrowList ? ' show-list' : ' show-main'}${sideCollapsed ? ' side-collapsed' : ''}`}>
+      <div class="col-side" style={{ width: sideCollapsed ? '44px' : `calc(${sideWidth}px + var(--rail-width))` }}>
+        {sideCollapsed ? (
+          <div class="side-rail-collapsed">
+            <button type="button" class="side-toggle-btn expand" onClick={toggleSide} title={_t("展开侧边栏")} aria-label={_t("展开侧边栏")}>
+              <SideToggleIcon />
+            </button>
+          </div>
+        ) : (
         <Sidebar
           device={device}
           model={model}
@@ -1165,39 +1214,38 @@ export function App() {
           onSeenAll={() => markSeen([...model.done, ...model.urgent.filter((t) => t.needs === 'failed')])}
           onSettings={() => setSettings(true)}
           onHome={goHome}
-          connectionModeLabel={connectionModeLabel(device)}
-          onOpenConnectionMode={() => setConnectionModeOpen(true)}
           onOpenBoard={openBoard}
           onOpenTeams={openTeamsHome}
           onOpenAutomations={openAutomationsHome}
           onPalette={() => setPalette(true)}
+          onToggleSide={toggleSide}
         />
+        )}
       </div>
-      <div class="col-grip" onMouseDown={(e) => dragWidth(e, 'left')} />
+      {!sideCollapsed && <div class="col-grip" onMouseDown={(e) => dragWidth(e, 'left')} />}
 
       <div class="col-main">
         {!current && (
           <button type="button" class="back-to-list" onClick={() => setNarrowList(true)}>
-            ← 对话列表
-          </button>
+            {_t("← 对话列表")}</button>
         )}
         {(() => {
           if (center.kind !== 'thread' || activePool.length < 1) return null;
           const visibleTopTabs = activePool.filter((t) => !dismissedTabs[t.key] || current?.key === t.key);
           if (!visibleTopTabs.length) return null;
           return (
-            <div class="active-strip" role="navigation" aria-label="活跃对话快速切换">
+            <div class="active-strip" role="navigation" aria-label={_t("活跃对话快速切换")}>
               <div class="active-strip-tabs">
                 {visibleTopTabs.map((t) => {
                   const isCur = current?.key === t.key;
                   const st = t.needs || (t.busy ? 'busy' : 'open');
                   const closeLabel = canEnd(t).ok
                     ? t.busy || t.needs === 'confirm'
-                      ? '结束运行中的对话（记录会保留）'
-                      : '关闭此对话标签（记录会保留）'
+                      ? _t("结束运行中的对话（记录会保留）")
+                      : _t("关闭此对话标签（记录会保留）")
                     : t.needs === 'done' || t.needs === 'failed'
-                      ? '标记已读并关闭此标签'
-                      : '从顶部标签栏关闭';
+                      ? _t("标记已读并关闭此标签")
+                      : _t("从顶部标签栏关闭");
                   return (
                     <div
                       key={t.key}
@@ -1217,7 +1265,7 @@ export function App() {
                             closeTopTab(t);
                           }
                         }}
-                        title={`${t.title} · ${t.project || '未归项目'}（中键关闭，右键更多操作）`}
+                        title={_tt`${t.title} · ${t.project || t.folder.split(/[\\/]/).filter(Boolean).pop() || _t("未归项目")}（中键关闭，右键更多操作）`}
                       >
                         <span class={`th-dot st-${st}`} aria-hidden="true" />
                         <span class="tool-mark tiny" style={toolBadgeStyle(t.tool)}>
@@ -1229,7 +1277,7 @@ export function App() {
                         type="button"
                         class="as-tab-x"
                         title={closeLabel}
-                        aria-label={`关闭标签：${t.title}`}
+                        aria-label={_tt`关闭标签：${t.title}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           closeTopTab(t);
@@ -1247,9 +1295,9 @@ export function App() {
                     type="button"
                     class="as-jump-alert"
                     onClick={() => open(pendingConfirmOther)}
-                    title={`跳到等待确认的对话：${pendingConfirmOther.title}`}
+                    title={_tt`跳到等待确认的对话：${pendingConfirmOther.title}`}
                   >
-                    待确认 · {pendingConfirmOther.title}
+                    {_t("待确认 ·")}{' '}{pendingConfirmOther.title}
                   </button>
                 )}
                 {visibleTopTabs.length >= 2 && (
@@ -1258,8 +1306,8 @@ export function App() {
                       type="button"
                       class="as-arrow"
                       onClick={() => stepActiveThread(-1)}
-                      title="上一个活跃对话 (Alt+[)"
-                      aria-label="上一个活跃对话"
+                      title={_t("上一个活跃对话 (Alt+[)")}
+                      aria-label={_t("上一个活跃对话")}
                     >
                       ‹
                     </button>
@@ -1267,16 +1315,15 @@ export function App() {
                       type="button"
                       class="as-arrow"
                       onClick={() => stepActiveThread(1)}
-                      title="下一个活跃对话 (Alt+])"
-                      aria-label="下一个活跃对话"
+                      title={_t("下一个活跃对话 (Alt+])")}
+                      aria-label={_t("下一个活跃对话")}
                     >
                       ›
                     </button>
                   </>
                 )}
-                <button type="button" class="as-board-btn" onClick={openBoard} title="把所有活跃对话铺开同屏查看">
-                  并行看板
-                </button>
+                <button type="button" class="as-board-btn" onClick={openBoard} title={_t("把所有活跃对话铺开同屏查看")}>
+                  {_t("并行看板")}</button>
               </div>
             </div>
           );
@@ -1304,7 +1351,7 @@ export function App() {
             class={`col-insp${compact ? ' as-drawer' : ''}`}
             role={compact ? 'dialog' : undefined}
             aria-modal={compact || undefined}
-            aria-label={compact ? '变更与文件' : undefined}
+            aria-label={compact ? _t("变更与文件") : undefined}
             tabIndex={compact ? -1 : undefined}
             style={{ width: compact ? undefined : `min(${inspWidth}px, 100vw - var(--rail-width) - ${sideWidth + 440}px)` }}
             onKeyDown={(e) => {
@@ -1349,12 +1396,12 @@ export function App() {
                 setNarrowList(false);
                 const prompt =
                   kind === 'push'
-                    ? `Git 推送失败，请帮我排查并安全修复以下错误：\n\`\`\`\n${errorText}\n\`\`\``
-                    : `Git 提交失败（例如 pre-commit hook、格式或冲突问题），请帮我修复以下错误并准备重新提交：\n\`\`\`\n${errorText}\n\`\`\``;
+                    ? _tt`Git 推送失败，请帮我排查并安全修复以下错误：\n\`\`\`\n${errorText}\n\`\`\``
+                    : _tt`Git 提交失败（例如 pre-commit hook、格式或冲突问题），请帮我修复以下错误并准备重新提交：\n\`\`\`\n${errorText}\n\`\`\``;
                 if (current) {
                   setInsert({ nonce: Date.now(), text: prompt, mode: 'return' });
                   setCenter({ kind: 'thread' });
-                  say('已将 Git 错误填入当前对话输入框');
+                  say(_t("已将 Git 错误填入当前对话输入框"));
                 } else {
                   newThread(project);
                 }
@@ -1379,7 +1426,19 @@ export function App() {
           }}
         />
       )}
-      {settings && <SettingsDialog device={device} skin={skin} onSkin={setSkin} onToast={say} onClose={() => setSettings(false)} />}
+      {settings && (
+        <SettingsDialog
+          device={device}
+          skin={skin}
+          onSkin={setSkin}
+          sessionLimit={sessionLimit}
+          onSessionLimit={changeSessionLimit}
+          onToast={say}
+          onOpenConnectionMode={() => { setSettings(false); setConnectionModeOpen(true); }}
+          onReplayOnboarding={() => { try { localStorage.removeItem('rcli-onboarded'); } catch { /* ignored */ } setSettings(false); setOnboarded(false); }}
+          onClose={() => setSettings(false)}
+        />
+      )}
       {connectionModeOpen && <ConnectionModeDialog device={device} onToast={say} onClose={() => setConnectionModeOpen(false)} />}
       {palette && (
         <CommandPalette
@@ -1387,40 +1446,40 @@ export function App() {
           onOpen={open}
           onClose={() => setPalette(false)}
           commands={[
-            { label: '新建对话', keys: 'Ctrl+N', run: () => newThread() },
+            { label: _t("新建对话"), keys: 'Ctrl+N', run: () => newThread() },
             ...(current && canRestart(current, features).ok
-              ? [{ label: '重启当前对话（重读 MCP / 规则等冷加载配置）', run: () => attempt(() => restartThread(current)) }]
+              ? [{ label: _t("重启当前对话（重读 MCP / 规则等冷加载配置）"), run: () => attempt(() => restartThread(current)) }]
               : []),
-            { label: '并行看板（多对话同屏监控）', run: openBoard },
-            { label: '发起多 AI 协作', run: () => newTeam() },
-            { label: '总览', keys: 'Ctrl+0', run: goHome },
-            { label: '多 AI 协作列表', run: openTeamsHome },
-            { label: '定时与接力任务', run: openAutomationsHome },
-            { label: `切换侧栏分组：${groupMode === 'project' ? '按状态' : '按项目'}`, run: () => changeGroupMode(groupMode === 'project' ? 'status' : 'project') },
-            { label: sideSelect ? '退出侧栏多选管理' : '侧栏多选管理对话', run: () => setSideSelect((v) => { if (v) setPicked({}); return !v; }) },
+            { label: _t("并行看板（多对话同屏监控）"), run: openBoard },
+            { label: _t("发起多 AI 协作"), run: () => newTeam() },
+            { label: _t("总览"), keys: 'Ctrl+0', run: goHome },
+            { label: _t("多 AI 协作列表"), run: openTeamsHome },
+            { label: _t("定时与接力任务"), run: openAutomationsHome },
+            { label: _tt`切换侧栏分组：${groupMode === 'project' ? _t("按状态") : _t("按项目")}`, run: () => changeGroupMode(groupMode === 'project' ? 'status' : 'project') },
+            { label: sideSelect ? _t("退出侧栏多选管理") : _t("侧栏多选管理对话"), run: () => setSideSelect((v) => { if (v) setPicked({}); return !v; }) },
             ...(() => {
               const allEndable = model.all.filter((t) => canEnd(t).ok);
               const idleEndable = allEndable.filter((t) => !t.busy && t.needs !== 'confirm');
               const extra: Array<{ label: string; run: () => void }> = [];
               if (idleEndable.length > 0) {
                 extra.push({
-                  label: `关闭全部空闲对话 (${idleEndable.length})`,
-                  run: () => requestBatchEnd(idleEndable, '关闭空闲对话'),
+                  label: _tt`关闭全部空闲对话 (${idleEndable.length})`,
+                  run: () => requestBatchEnd(idleEndable, _t("关闭空闲对话")),
                 });
               }
               if (allEndable.length > 0) {
                 extra.push({
-                  label: `结束全部运行对话 (${allEndable.length})`,
-                  run: () => requestBatchEnd(allEndable, '结束全部运行对话'),
+                  label: _tt`结束全部运行对话 (${allEndable.length})`,
+                  run: () => requestBatchEnd(allEndable, _t("结束全部运行对话")),
                 });
               }
               return extra;
             })(),
-            { label: '项目终端', keys: 'Ctrl+J', run: () => setTermOpen((v) => !v) },
-            { label: '变更与文件', keys: 'Ctrl+B', run: toggleInspector },
-            { label: '添加项目文件夹', run: addProject },
-            { label: '连接模式与配置参考', run: () => setConnectionModeOpen(true) },
-            { label: '设置', run: () => setSettings(true) },
+            { label: _t("项目终端"), keys: 'Ctrl+J', run: () => setTermOpen((v) => !v) },
+            { label: _t("变更与文件"), keys: 'Ctrl+B', run: toggleInspector },
+            { label: _t("添加项目文件夹"), run: addProject },
+            { label: _t("连接模式与配置参考"), run: () => setConnectionModeOpen(true) },
+            { label: _t("设置"), run: () => setSettings(true) },
           ]}
         />
       )}
@@ -1462,23 +1521,21 @@ function AddProject({ device, onClose, onAdded }: { device: DeviceInfo | null; o
       await terminalOp({ action: 'project_add', path: folder.trim() });
       onAdded();
     } catch (err: any) {
-      setProblem(err?.message || '没有添加');
+      setProblem(err?.message || _t("没有添加"));
       setBusy(false);
     }
   };
   return (
     <Dialog
-      title="添加项目文件夹"
+      title={_t("添加项目文件夹")}
       onClose={onClose}
       foot={
         <>
           <span class="grow" />
           <button type="button" class="btn quiet" onClick={onClose}>
-            取消
-          </button>
+            {_t("取消")}</button>
           <button type="button" class="btn primary" disabled={busy || !path.trim()} onClick={() => add(path)}>
-            添加
-          </button>
+            {_t("添加")}</button>
         </>
       }
     >
@@ -1495,10 +1552,10 @@ function AddProject({ device, onClose, onAdded }: { device: DeviceInfo | null; o
         </div>
       )}
       <label class="field">
-        <span>电脑上的文件夹路径</span>
+        <span>{_t("电脑上的文件夹路径")}</span>
         <input
           type="text"
-          placeholder="例如 E:\projects\my-app"
+          placeholder={_t("例如 E:\\projects\\my-app")}
           value={path}
           onInput={(e) => setPath((e.target as HTMLInputElement).value)}
           onKeyDown={(e) => e.key === 'Enter' && add(path)}
@@ -1541,22 +1598,22 @@ function paintSkin(name: string) {
 
 function connectionModeLabel(device: DeviceInfo | null): string {
   const kinds = new Set((device?.routes || []).map((route) => route.kind));
-  if (kinds.has('tunnel')) return '公网隧道';
-  if (kinds.has('own')) return '自建中转';
-  if (kinds.has('public')) return '公共中转';
-  if (kinds.has('tailscale')) return 'Tailscale 直连';
-  if (kinds.has('lan')) return '局域网直连';
-  return '未配置';
+  if (kinds.has('tunnel')) return _t("公网隧道");
+  if (kinds.has('own')) return _t("自建中转");
+  if (kinds.has('public')) return _t("公共中转");
+  if (kinds.has('tailscale')) return _t("Tailscale 直连");
+  if (kinds.has('lan')) return _t("局域网直连");
+  return _t("未配置");
 }
 
 function routeName(device: DeviceInfo | null): string {
   const host = window.location.hostname;
-  if (host === '127.0.0.1' || host === 'localhost') return '本机';
+  if (host === '127.0.0.1' || host === 'localhost') return _t("本机");
   if (host.endsWith('.ts.net') || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)) return 'Tailscale';
-  if (host.endsWith('.trycloudflare.com')) return '公网隧道';
-  if (/^\/c\/[a-f0-9]{20}\//.test(window.location.pathname)) return '公共中转';
-  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return '局域网';
-  return device?.routes?.length ? '中转' : '已连接';
+  if (host.endsWith('.trycloudflare.com')) return _t("公网隧道");
+  if (/^\/c\/[a-f0-9]{20}\//.test(window.location.pathname)) return _t("公共中转");
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return _t("局域网");
+  return device?.routes?.length ? _t("中转") : _t("已连接");
 }
 
 async function runPool<T>(items: T[], concurrency: number, worker: (item: T) => Promise<void>): Promise<void> {

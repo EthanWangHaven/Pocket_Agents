@@ -1,4 +1,5 @@
 import type { ChatMessageItem } from './types';
+import { _t } from './i18n';
 
 export interface SlashCommandItem {
   name: string;
@@ -9,12 +10,12 @@ export interface SlashCommandItem {
 }
 
 export const DEFAULT_SLASH_COMMANDS: readonly SlashCommandItem[] = [
-  { name: 'compact', label: '/compact', description: '压缩当前对话上下文' },
-  { name: 'clear', label: '/clear', description: '清空当前上下文重新开始' },
-  { name: 'review', label: '/review', description: '审查当前改动并指出风险与问题', insertText: '请审查当前项目的代码改动，重点指出潜在 bug、边界条件和可改进处。' },
-  { name: 'test', label: '/test', description: '运行测试并修复失败用例', insertText: '请运行项目测试并修复所有失败的用例。' },
-  { name: 'fix', label: '/fix', description: '定位并修复刚才的问题', insertText: '请定位根因并直接修复这个问题。' },
-  { name: 'explain', label: '/explain', description: '解释当前代码逻辑与结构', insertText: '请简明解释相关代码的设计逻辑与调用路径。' },
+  { name: 'compact', label: '/compact', description: _t('压缩当前对话上下文') },
+  { name: 'clear', label: '/clear', description: _t('清空当前上下文重新开始') },
+  { name: 'review', label: '/review', description: _t('审查当前改动并指出风险与问题'), insertText: '请审查当前项目的代码改动，重点指出潜在 bug、边界条件和可改进处。' },
+  { name: 'test', label: '/test', description: _t('运行测试并修复失败用例'), insertText: '请运行项目测试并修复所有失败的用例。' },
+  { name: 'fix', label: '/fix', description: _t('定位并修复刚才的问题'), insertText: '请定位根因并直接修复这个问题。' },
+  { name: 'explain', label: '/explain', description: _t('解释当前代码逻辑与结构'), insertText: '请简明解释相关代码的设计逻辑与调用路径。' },
 ];
 
 export type AutocompleteItem =

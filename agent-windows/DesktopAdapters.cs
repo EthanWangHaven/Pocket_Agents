@@ -138,6 +138,15 @@ public sealed class ClaudeDesktopAdapter : LinkedDesktopApp {
         if (!String.IsNullOrEmpty(draft)) link += "&q=" + Uri.EscapeDataString(draft);
         return Sized(link);
     }
+    /// <summary>The official link Claude Desktop uses to import a CLI session and continue it under the same id.</summary>
+    public static string ResumeLink(string session) {
+        if (!SessionLocks.IsUuid(session)) throw new ArgumentException("对话编号无效");
+        return "claude://resume?session=" + Uri.EscapeDataString(session.ToLowerInvariant());
+    }
+    public void Resume(string session) {
+        if (!available) throw new InvalidOperationException("这台电脑没有安装可用的 Claude 桌面版");
+        using (var process = Process.Start(new ProcessStartInfo(ResumeLink(session)) { UseShellExecute = true })) { }
+    }
     protected override string LinkTo(string folder, string draft) { return Link(folder, draft); }
     protected override void Launch(string link, string folder) {
         using (var process = Process.Start(new ProcessStartInfo(link) { UseShellExecute = true })) { }
@@ -206,6 +215,24 @@ public sealed class DesktopOperations {
             }
             return opened;
         }, sendsDirectly);
+    }
+    /// <summary>Hands an existing Claude CLI conversation to Claude Desktop using its official resume deep link.</summary>
+    public Dictionary<string, object> Resume(string id, string tool, string session) {
+        IDesktopAdapter adapter;
+        if (!adapters.TryGetValue(tool ?? "", out adapter) || !(adapter is ClaudeDesktopAdapter))
+            throw new InvalidOperationException("这台电脑暂不支持在 Claude 桌面端打开对话");
+        var claude = (ClaudeDesktopAdapter)adapter;
+        if (!claude.Available) throw new InvalidOperationException("这台电脑没有安装可用的 Claude 桌面版");
+        if (!SessionLocks.IsUuid(session)) throw new ArgumentException("对话编号无效");
+        string wanted = session.ToLowerInvariant();
+        return Run(id, new[] { "claude", "resume", wanted }, () => {
+            if (!claude.Available) throw new InvalidOperationException("这台电脑没有安装可用的 Claude 桌面版");
+            claude.Resume(wanted);
+            return new Dictionary<string, object> {
+                { "status", "handed_off" }, { "tool", "claude" }, { "session", wanted },
+                { "message", "已在 Claude 桌面端打开这段对话" }
+            };
+        });
     }
     public Dictionary<string, object> Run(string id, string[] identity, Func<Dictionary<string, object>> action, bool control = true, bool queryOnly = false) {
         if (!Regex.IsMatch(id ?? "", @"\A[a-f0-9]{16,32}\z")) throw new ArgumentException("操作编号无效");

@@ -3,6 +3,7 @@ import type { FilePreviewTarget } from '../runtime/types';
 import { ChangesPanel, type DiffTarget } from './ChangesPanel';
 import { FileExplorer } from './FileExplorer';
 import { SideChatPanel } from './SideChatPanel';
+import { _t } from '../runtime/i18n';
 
 export type InspectorTab = 'changes' | 'files' | 'side';
 
@@ -33,26 +34,23 @@ export function Inspector(p: Props) {
       <div class="insp-head">
         <div class="seg" role="tablist">
           <button type="button" role="tab" aria-selected={p.tab === 'changes'} class={p.tab === 'changes' ? 'on' : ''} onClick={() => p.onTab('changes')}>
-            变更
-          </button>
+            {_t("变更")}</button>
           <button type="button" role="tab" aria-selected={p.tab === 'files'} class={p.tab === 'files' ? 'on' : ''} onClick={() => p.onTab('files')}>
-            文件
-          </button>
+            {_t("文件")}</button>
           <button
             type="button"
             role="tab"
             aria-selected={p.tab === 'side'}
             class={p.tab === 'side' ? 'on' : ''}
-            title="独立只读旁白对话，不改文件、不污染主对话"
+            title={_t("独立只读旁白对话，不改文件、不污染主对话")}
             onClick={() => p.onTab('side')}
           >
-            旁白
-          </button>
+            {_t("旁白")}</button>
         </div>
         <span class="insp-project" title={p.project}>
           {p.project}
         </span>
-        <button type="button" class="icon-btn" onClick={p.onClose} title="收起 (Ctrl+B)" aria-label="收起">
+        <button type="button" class="icon-btn" onClick={p.onClose} title={_t("收起 (Ctrl+B)")} aria-label={_t("收起")}>
           ×
         </button>
       </div>

@@ -1,3 +1,5 @@
+
+import { _t } from './i18n';
 // These are the same offline libraries used by web/chat and the file reader.
 interface MarkdownRenderer {
   html: (source: string) => string;
@@ -64,7 +66,7 @@ export function renderMarkdown(text: string): string {
     copy.type = 'button';
     copy.className = 'md-copy';
     copy.dataset.copy = '1';
-    copy.textContent = '复制';
+    copy.textContent = _t("复制");
     head.append(language, copy);
     pre.prepend(head);
   }

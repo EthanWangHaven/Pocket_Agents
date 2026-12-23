@@ -1,5 +1,6 @@
 import { conversationAction, terminalOp, workAction } from './api';
 import { isChatTool, type Thread } from './threads';
+import { _t } from './i18n';
 
 /**
  * What can be done to a conversation, one function each, whichever way it runs (threads.ts). Each resolves when the
@@ -59,6 +60,22 @@ export async function answer(t: Thread, ask: string, decision: string): Promise<
   });
 }
 
+/**
+ * Hands an existing Claude Code conversation to Claude Desktop by its session id. Claude Desktop's
+ * scanner ignores SDK transcripts, while its official resume deep link imports them without copying.
+ */
+export async function openInClaudeDesktop(t: Thread): Promise<void> {
+  if (t.tool !== 'claude') throw new Error(_t("只有 Claude 对话可以在 Claude 桌面端打开"));
+  if (!t.session) throw new Error(_t("这段对话还没有会话编号，聊过一轮后再试"));
+  await terminalOp({
+    action: 'app_resume',
+    tool: 'claude',
+    session: t.session,
+    ...(t.project ? { dir: t.project } : {}),
+    ...(t.folder ? { folder: t.folder } : {}),
+  });
+}
+
 /** Ends the program that runs it; its record stays. */
 export async function end(t: Thread): Promise<void> {
   if (t.terminal && (t.runtime === 'chat' || t.runtime === 'screen')) {
@@ -79,7 +96,7 @@ export async function mark(t: Thread, marks: { pinned?: boolean; hidden?: boolea
 /** Shows a running conversation the other way (chat ⇄ its tool's screen); resolves with the new terminal. */
 export async function reopen(t: Thread, to: 'chat' | 'screen'): Promise<string> {
   if (t.runtime === 'idle') return resume(t, to);
-  if (!t.terminal) throw new Error('这段对话没有在这里运行');
+  if (!t.terminal) throw new Error(_t("这段对话没有在这里运行"));
   const started = await terminalOp({
     action: 'start',
     tool: t.tool,
@@ -96,16 +113,16 @@ export async function reopen(t: Thread, to: 'chat' | 'screen'): Promise<string> 
  */
 export async function restart(t: Thread, features: string[] = []): Promise<string> {
   if (!t.terminal || (t.runtime !== 'chat' && t.runtime !== 'screen')) {
-    throw new Error('这段对话当前没有在后台运行');
+    throw new Error(_t("这段对话当前没有在后台运行"));
   }
   if (t.busy || t.needs === 'confirm') {
-    throw new Error('请等当前这一轮结束或先停止后再重启');
+    throw new Error(_t("请等当前这一轮结束或先停止后再重启"));
   }
   if (t.team) {
     const { teams } = await workAction('teams');
     const team = teams?.find((entry: { id: string }) => entry.id === t.team);
     const role = Object.keys(team?.members || {}).find((key) => team.members[key] === t.terminal?.id);
-    if (!role || !['running', 'paused'].includes(team.state)) throw new Error('这段对话已不是当前协作成员');
+    if (!role || !['running', 'paused'].includes(team.state)) throw new Error(_t("这段对话已不是当前协作成员"));
     await workAction('team_swap', {
       team: t.team,
       role,
@@ -154,12 +171,12 @@ export async function restart(t: Thread, features: string[] = []): Promise<strin
 }
 
 export async function changeModel(t: Thread, model: string, effort: string): Promise<string | undefined> {
-  if (t.busy || t.needs === 'confirm') throw new Error('请等当前对话空闲后再切换模型');
+  if (t.busy || t.needs === 'confirm') throw new Error(_t("请等当前对话空闲后再切换模型"));
   if (t.team) {
     const { teams } = await workAction('teams');
     const team = teams?.find((entry: { id: string }) => entry.id === t.team);
     const role = Object.keys(team?.members || {}).find((key) => team.members[key] === t.terminal?.id);
-    if (!role || !['running', 'paused'].includes(team.state)) throw new Error('这段对话已不是当前协作成员');
+    if (!role || !['running', 'paused'].includes(team.state)) throw new Error(_t("这段对话已不是当前协作成员"));
     await workAction('team_swap', { team: t.team, role, tool: t.tool, model, effort });
     return;
   }
@@ -167,7 +184,7 @@ export async function changeModel(t: Thread, model: string, effort: string): Pro
     const started = await terminalOp({ action: 'start', reopen: t.terminal.id, dir: t.project, tool: t.tool, form: 'chat', model, effort });
     return started.result?.replaced_empty ? started.terminal : undefined;
   }
-  if (t.runtime !== 'idle') throw new Error('请在运行这段对话的窗口切换模型');
+  if (t.runtime !== 'idle') throw new Error(_t("请在运行这段对话的窗口切换模型"));
   await terminalOp({ ...recordPayload(t, 'start'), form: 'chat', model, effort, ...(t.terminal?.mode ? { mode: t.terminal.mode } : {}) });
 }
 

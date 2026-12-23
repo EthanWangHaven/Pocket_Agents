@@ -145,6 +145,7 @@ public sealed class ExternalSessions {
         return clean.Length == 2 && clean[1] == ':' ? clean + "\\" : clean;
     }
 
+    static bool Elsewhere(string folder) { return folder.Length >= 3 && folder.IndexOf(@"\AppData\Local\Temp\", StringComparison.OrdinalIgnoreCase) < 0 && !folder.EndsWith(@"\AppData\Local\Temp", StringComparison.OrdinalIgnoreCase); }
     static bool SameFolder(string a, string b) {
         return String.Equals(NormalizeFolder(a), NormalizeFolder(b), StringComparison.OrdinalIgnoreCase);
     }
@@ -328,6 +329,11 @@ public sealed class ExternalSessions {
             || (scriptRuntime && Regex.IsMatch(cmd, @"(?:^|[\s""'\\/])cline(?:\.cmd|\.js|\.mjs|\b)", RegexOptions.IgnoreCase));
         if (tool == "kiro") return name.Equals("kiro-cli", StringComparison.OrdinalIgnoreCase) || name.Equals("kiro", StringComparison.OrdinalIgnoreCase)
             || (scriptRuntime && Regex.IsMatch(cmd, @"(?:^|[\s""'\\/])kiro(?:-cli)?(?:\.cmd|\.js|\.mjs|\b)", RegexOptions.IgnoreCase));
+        // ACP CLIs added from the Agents Anywhere catalog: the program is the tool's own name (mcode for MiniMax).
+        string program = tool == "minimax" ? "mcode" : tool == "codebuddy" ? "(?:codebuddy(?:-acp-server|-code)?|cbc)" : Regex.Escape(tool);
+        if (new[] { "qwen", "kimi", "minimax", "goose", "kilo", "omp", "auggie", "codebuddy" }.Contains(tool))
+            return Regex.IsMatch(name, "^" + program + "$", RegexOptions.IgnoreCase)
+                || (scriptRuntime && Regex.IsMatch(cmd, @"(?:^|[\s""'\\/])" + program + @"(?:\.cmd|\.js|\.mjs|\b)", RegexOptions.IgnoreCase));
         return false;
     }
 
@@ -692,7 +698,7 @@ public sealed class ExternalSessions {
                 var folder = new DirectoryInfo(Path.Combine(QoderHome, "projects", TerminalAgent.ProjectFolder(dir.Value)));
                 if (!folder.Exists) continue;
                 var recent = folder.GetFiles("*.jsonl").OrderByDescending(f => f.LastWriteTimeUtc).ToArray();
-                var recentNames = new HashSet<string>(recent.Take(15).Select(f => f.Name));
+                var recentNames = new HashSet<string>(recent.Take(50).Select(f => f.Name));
                 foreach (FileInfo file in recent.Where(f => recentNames.Contains(f.Name) || openById.ContainsKey(Path.GetFileNameWithoutExtension(f.Name)))) {
                     string id = Path.GetFileNameWithoutExtension(file.Name);
                     if (!Tool.Qoder.ValidSession(id)) continue;
@@ -1067,7 +1073,7 @@ public sealed class ExternalSessions {
             FileInfo[] files;
             try {
                 files = new DirectoryInfo(chatsPath).GetFiles("session-*.json*")
-                    .OrderByDescending(f => f.LastWriteTimeUtc).Take(30).ToArray();
+                    .OrderByDescending(f => f.LastWriteTimeUtc).Take(50).ToArray();
             } catch { continue; }
 
             foreach (FileInfo file in files) {
@@ -1079,11 +1085,12 @@ public sealed class ExternalSessions {
                     string effectiveFolder = folder.Length > 0 ? folder : NormalizeFolder(embeddedFolder);
                     string effectiveProject = matchedProject ?? (effectiveFolder.Length > 0 ? dirs.Where(d => SameFolder(d.Value, effectiveFolder)).Select(d => d.Key).FirstOrDefault() : null);
                     var owner = Inspect("gemini", id, file.FullName, parents, snap);
-                    if (effectiveProject == null && !owner.Live) continue;
-                    if (effectiveProject != null && !owner.Live) {
-                        int count; countsByProject.TryGetValue(effectiveProject, out count);
-                        if (count >= 15) continue;
-                        countsByProject[effectiveProject] = count + 1;
+                    if (effectiveProject == null && !owner.Live && !Elsewhere(effectiveFolder)) continue;
+                    if (!owner.Live) {
+                        string capKey = effectiveProject ?? "folder:" + effectiveFolder;
+                        int count; countsByProject.TryGetValue(capKey, out count);
+                        if (count >= 50) continue;
+                        countsByProject[capKey] = count + 1;
                     }
                     bool named = title.Length > 0;
                     if (!named) title = "Gemini 对话 " + file.CreationTime.ToString("MM-dd HH:mm");
@@ -1186,7 +1193,7 @@ public sealed class ExternalSessions {
                 if (matchedProject == null && !owner.Live) continue;
                 if (matchedProject != null && !owner.Live) {
                     int count; countsByProject.TryGetValue(matchedProject, out count);
-                    if (count >= 15) continue;
+                    if (count >= 50) continue;
                     countsByProject[matchedProject] = count + 1;
                 }
                 string prompt = Transcripts.Tidy(GetStr(meta, "prompt"));
@@ -1238,7 +1245,7 @@ public sealed class ExternalSessions {
                 if (matchedProject == null && !owner.Live) continue;
                 if (matchedProject != null && !owner.Live) {
                     int count; countsByProject.TryGetValue(matchedProject, out count);
-                    if (count >= 15) continue;
+                    if (count >= 50) continue;
                     countsByProject[matchedProject] = count + 1;
                 }
                 string rawTitle = GetStr(meta, "title");
@@ -1278,7 +1285,7 @@ public sealed class ExternalSessions {
                     string id = Path.GetFileNameWithoutExtension(file.Name);
                     if (!Tool.Cursor.ValidSession(id)) continue;
                     var owner = Inspect("cursor", id, file.FullName, parents, snap);
-                    if (!owner.Live && count >= 15) continue;
+                    if (!owner.Live && count >= 50) continue;
                     if (!owner.Live) count++;
                     string head = "";
                     try { head = Transcripts.ReadPart(file.FullName, false, 32 * 1024); } catch { }

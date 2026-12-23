@@ -26,7 +26,7 @@ namespace RemoteCli {
 /// The program on the computer: a small window and a tray icon around the relay, the optional tunnel and the
 /// terminal agent. Everything it starts ends when it exits.
 public sealed partial class App : Form {
-    internal const string Version = "2.2.7";
+    internal const string Version = "2.2.8";
     // cloudflared pinned to one release, checked against the sha256 Cloudflare publishes
     // for the artifact (the digest field of the release API, cross-checked 2026-10-12).
     const string TunnelDownload = "https://github.com/cloudflare/cloudflared/releases/download/2026.10.0/cloudflared-windows-amd64.exe";
@@ -50,6 +50,10 @@ public sealed partial class App : Form {
     DateTime nextTunnelRetry = DateTime.MinValue;
     DateTime lastEnvWake = DateTime.MinValue;
     bool systemEventsHooked;
+    Image pairingQrImage;
+    string pairingQrPng = "", diagnosisText = "", tunnelLastProblem = "";
+    bool diagnosisBad, tunnelDownloading;
+    int tunnelDownloadPercent = -1;
 
     readonly StatusLine status = new StatusLine(), sideStatus = new StatusLine(), sideAbove = new StatusLine();
     Font sideSmallFont;
@@ -259,6 +263,7 @@ public sealed partial class App : Form {
         trouble = problem; preparing = !problem && text.StartsWith("正在");
         if (nav.Count > 0) RefreshActivity();
         tray.Text = ("Pocket Agents：" + text).Length > 60 ? ("Pocket Agents：" + text).Substring(0, 60) : "Pocket Agents：" + text;
+        PushPairing();
     }
     void ShowAddress(string where) {
         if (InvokeRequired) { BeginInvoke(new Action(() => ShowAddress(where))); return; }
@@ -270,6 +275,7 @@ public sealed partial class App : Form {
         qr.Visible = qr.Image != null; qrHint.Visible = qr.Image == null;
         if (old != null) old.Dispose();
         ShowMode();
+        PushPairing();
     }
     public static Bitmap Picture(string text, int scale) {
         bool[,] dark = QrCode.Encode(text);
@@ -306,8 +312,14 @@ public sealed partial class App : Form {
         string url = "";
         bool registered = false;
         var gate = new object();
+        tunnelLastProblem = "";
         DataReceivedEventHandler look = (s, e) => {
             if (e.Data == null) return;
+            if (e.Data.IndexOf("provisioning failed", StringComparison.OrdinalIgnoreCase) >= 0
+                || e.Data.IndexOf("status 429", StringComparison.OrdinalIgnoreCase) >= 0
+                || e.Data.IndexOf("failed to request quick Tunnel", StringComparison.OrdinalIgnoreCase) >= 0) {
+                lock (gate) tunnelLastProblem = e.Data;
+            }
             if (tunnelSupervisor != null && tunnelSupervisor.ObserveLogLine(e.Data)) {
                 if (ownerGeneration >= 0 && ownerGeneration == generation && !quitting && Mode == "cloud" && !Changing)
                     BeginInvoke(new Action(() => { Say("公网隧道 QUIC 不稳定，正在自动切换 HTTP/2 重连…"); Reconnect(); }));
@@ -487,10 +499,13 @@ public sealed partial class App : Form {
             if (url.Length == 0) {
                 tunnel.Exited -= lost;
                 StopTunnelOnly();
-                int waitSec = Math.Min(30, 5 * (1 << Math.Min(tunnelRetries, 2)));
+                bool limited = tunnelLastProblem.IndexOf("429", StringComparison.Ordinal) >= 0;
+                int waitSec = limited ? Math.Min(300, 60 * (1 << Math.Min(tunnelRetries, 2))) : Math.Min(30, 5 * (1 << Math.Min(tunnelRetries, 2)));
                 tunnelRetries++;
                 nextTunnelRetry = DateTime.UtcNow.AddSeconds(waitSec);
-                Say("公网隧道暂时不可用，" + waitSec + " 秒后自动重试（本机与局域网直连仍可用）", true);
+                Say(limited
+                    ? "Cloudflare 公共隧道临时限流（429），" + waitSec + " 秒后自动重试；可先改用公共中转或自建中转"
+                    : "公网隧道暂时不可用，" + waitSec + " 秒后自动重试（本机与局域网直连仍可用）", true);
                 return;
             }
             tunnelRetries = 0; nextTunnelRetry = DateTime.MinValue;
@@ -745,6 +760,7 @@ public sealed partial class App : Form {
         codeAbout.Text = Mode == "public" ? "公共中转仅支持扫码连接" : "或在 App 里输入右边的地址和密码";
         tunnelButton.Text = File.Exists(TunnelFile) ? "重新建立隧道" : "下载隧道程序（约 60 MB）";
         tunnelButton.Glyph = File.Exists(TunnelFile) ? Theme.IconRefresh : Theme.IconDownload;
+        PushPairing();
     }
     // Another skin for the window that is open: every control is given the same part of the new palette.
     void Wear(string name) {
@@ -924,6 +940,7 @@ public sealed partial class App : Form {
                 () => ToolInstaller.Show(desktopConsole != null && !desktopConsole.IsDisposed ? (Form)desktopConsole : (Form)this, dataDir),
                 SetConnectionModeFromConsole,
                 SyncSkinFromConsole,
+                OnConsolePairing,
                 SaveConsoleBounds);
         }
         // The new desktop console is the normal window. Never leave the legacy settings/project
@@ -943,29 +960,169 @@ public sealed partial class App : Form {
             }
         }
     }
-    // The desktop console's sidebar asks the classic window to switch to the tunnel or open the self-hosted relay tab.
+    // What the desktop console's Phone connection tab can ask the computer to do. The classic window is never
+    // shown for these: its connect page lives in the console now.
     void SetConnectionModeFromConsole(string mode) {
         if (quitting) return;
-        if (Held()) { Toast("正在切换连接方式，请稍候"); return; }
-        if (mode == "lan") {
-            modePick.Choose(0);
-            Go(0);
-            Reveal();
-            return;
-        }
-        if (mode == "tunnel") {
-            modePick.Choose(1);
-            Go(0);
-            Reveal();
-            return;
-        }
+        if (mode == "lan") { SwitchDirectFromConsole("lan"); return; }
+        if (mode == "tunnel") { SwitchDirectFromConsole("cloud"); return; }
+        if (mode != "own" && mode != "public") return;
+        string current = Convert.ToString(config["Relay"]);
+        Relay chosen = null;
         if (mode == "own") {
-            modePick.Choose(3);
-            Look(false);
-            shown = null;
-            ShowMode();
-            Go(0);
-            Reveal();
+            var own = relays.Own();
+            chosen = own.FirstOrDefault(r => r.Id == current) ?? own.FirstOrDefault();
+        } else {
+            var published = relays.Published();
+            chosen = published.FirstOrDefault(r => r.Id == current) ?? published.FirstOrDefault();
+        }
+        if (chosen == null) {
+            Toast(mode == "own" ? "还没有自建中转，请在 设置 → 手机连接 里添加" : "暂时没有可用的公共中转，请在 设置 → 手机连接 里查看");
+            PushPairing();
+            return;
+        }
+        Use(chosen);
+    }
+    void SwitchDirectFromConsole(string wanted) {
+        if (wanted == "tunnel") wanted = "cloud";
+        if (quitting || (wanted != "lan" && wanted != "cloud")) return;
+        if (InvokeRequired) { BeginInvoke(new Action(() => SwitchDirectFromConsole(wanted))); return; }
+        if (Held()) { Toast("正在切换连接方式，请稍候"); PushPairing(); return; }
+        if (wanted == Mode) { PushPairing(); return; }
+        if (Mode == "public") { WritePassword(localPassword.Length > 0 ? localPassword : NewPassword()); if (localPassword.Length == 0) WriteLocalPassword(password); }
+        relayTab = false; shown = null;
+        Keep("Mode", wanted);
+        ShowMode();
+        Reconnect();
+        PushPairing();
+    }
+    void OnConsolePairing(string command) {
+        if (quitting || String.IsNullOrEmpty(command)) return;
+        if (command == "pairing:get") { PushPairing(); return; }
+        if (command == "pairing:reconnect") { Again(); PushPairing(); return; }
+        if (command == "pairing:new-password") {
+            if (Held()) { PushPairing(); return; }
+            if (Mode != "lan" && Mode != "cloud") { Toast("当前连接方式的密码由中转决定，不能在这里更换"); PushPairing(); return; }
+            SetPassword(NewPassword()); Reconnect(); Toast("密码已更新"); PushPairing(); return;
+        }
+        if (command == "pairing:diagnose") { RunDiagnoseFromConsole(); return; }
+        if (command == "pairing:tunnel") { DownloadTunnelFromConsole(); return; }
+        if (command == "pairing:refresh-public") { ReadList(); PushPairing(); return; }
+        if (command.StartsWith("pairing:mode:", StringComparison.Ordinal)) {
+            string asked = command.Substring("pairing:mode:".Length);
+            SwitchDirectFromConsole(asked == "tunnel" ? "cloud" : asked);
+            return;
+        }
+        if (command.StartsWith("pairing:public:", StringComparison.Ordinal)) {
+            int index; var list = relays.Published();
+            if (Int32.TryParse(command.Substring("pairing:public:".Length), out index) && index >= 0 && index < list.Count) Use(list[index]);
+            return;
+        }
+        if (command.StartsWith("pairing:own:", StringComparison.Ordinal)) {
+            int index; var list = relays.Own();
+            if (Int32.TryParse(command.Substring("pairing:own:".Length), out index) && index >= 0 && index < list.Count) Use(list[index]);
+            return;
+        }
+        if (command.StartsWith("pairing:own-add:", StringComparison.Ordinal)) {
+            try {
+                var typed = json.Deserialize<Dictionary<string, string>>(Uri.UnescapeDataString(command.Substring("pairing:own-add:".Length)));
+                if (typed != null) AddRelay(typed.ContainsKey("url") ? typed["url"] : "", typed.ContainsKey("password") ? typed["password"] : "", typed.ContainsKey("name") ? typed["name"] : "");
+            } catch (Exception error) { Toast("添加中转失败：" + error.Message); }
+            return;
+        }
+        if (command.StartsWith("pairing:own-remove:", StringComparison.Ordinal)) {
+            int index; var list = relays.Own();
+            if (Int32.TryParse(command.Substring("pairing:own-remove:".Length), out index) && index >= 0 && index < list.Count) {
+                Relay relay = list[index];
+                if (Mode == "own" && Convert.ToString(config["Relay"]) == relay.Id) { Toast("该中转正在使用，请先切换到其他连接方式再移除"); PushPairing(); return; }
+                relays.Remove(relay.Url);
+                if (shown != null && shown.Id == relay.Id) shown = null;
+                ShowMode();
+            }
+            return;
+        }
+    }
+    void PushPairing() {
+        if (InvokeRequired) { try { BeginInvoke(new Action(PushPairing)); } catch (InvalidOperationException) { } return; }
+        if (quitting) return;
+        DesktopConsole console = desktopConsole;
+        if (console == null || console.IsDisposed || !console.Visible) return;
+        console.PostPairing(PairingJson());
+    }
+    string PairingQrPng() {
+        Image image = qr.Image;
+        if (image == null) { pairingQrImage = null; pairingQrPng = ""; return ""; }
+        if (!ReferenceEquals(image, pairingQrImage) || pairingQrPng.Length == 0) {
+            using (var buffer = new MemoryStream()) {
+                image.Save(buffer, ImageFormat.Png);
+                pairingQrPng = "data:image/png;base64," + Convert.ToBase64String(buffer.ToArray());
+            }
+            pairingQrImage = image;
+        }
+        return pairingQrPng;
+    }
+    string PairingJson() {
+        string mode = Mode;
+        bool hidden = mode == "public";
+        string currentRelay = Convert.ToString(config["Relay"]);
+        var publicList = new List<Dictionary<string, object>>();
+        foreach (Relay relay in relays.Published()) {
+            int ms = -2;
+            lock (answers) answers.TryGetValue(relay.Id, out ms);
+            publicList.Add(new Dictionary<string, object> { { "name", relay.Name }, { "ms", ms }, { "inUse", mode == "public" && relay.Id == currentRelay } });
+        }
+        var ownList = new List<Dictionary<string, object>>();
+        foreach (Relay relay in relays.Own())
+            ownList.Add(new Dictionary<string, object> { { "name", relay.Name }, { "url", relay.Url }, { "inUse", mode == "own" && relay.Id == currentRelay } });
+        string statusText = said.Length > 0 ? said : "正在启动…";
+        var pairing = new Dictionary<string, object> {
+            { "mode", mode },
+            { "status", statusText },
+            { "tone", trouble ? "bad" : (preparing || statusText.StartsWith("正在") ? "busy" : "good") },
+            { "address", hidden ? "" : addressBox.Text },
+            { "password", hidden ? "" : passwordBox.Text },
+            { "hidden", hidden },
+            { "qr", PairingQrPng() },
+            { "tunnelReady", File.Exists(TunnelFile) },
+            { "tunnelBusy", tunnelDownloading },
+            { "tunnelPercent", tunnelDownloadPercent },
+            { "tools", sideTools ?? "" },
+            { "paused", Convert.ToString(config["RemoteEnabled"]) != "True" },
+            { "publicRelays", publicList },
+            { "ownRelays", ownList },
+            { "diagnosis", diagnosisText },
+            { "diagnosisBad", diagnosisBad },
+            { "computer", ComputerName }
+        };
+        return json.Serialize(new Dictionary<string, object> { { "type", "pairing" }, { "pairing", pairing } });
+    }
+    void RunDiagnoseFromConsole() {
+        bool lan = Mode == "lan"; int port = Port;
+        diagnosisText = "正在诊断…"; diagnosisBad = false;
+        PushPairing();
+        Task.Run(() => {
+            string text;
+            try { text = LanNetwork.Diagnose(lan, port, LanAddress()); }
+            catch (Exception error) { text = "诊断失败：" + error.Message; }
+            try { BeginInvoke(new Action(() => { diagnosisText = text; diagnosisBad = text.StartsWith("诊断失败"); PushPairing(); })); } catch (InvalidOperationException) { }
+        });
+    }
+    async void DownloadTunnelFromConsole() {
+        if (tunnelDownloading) { PushPairing(); return; }
+        if (Held()) { Toast("正在切换连接方式，请稍候"); PushPairing(); return; }
+        if (File.Exists(TunnelFile)) { Again(); PushPairing(); return; }
+        tunnelDownloading = true; tunnelDownloadPercent = 0; PushPairing();
+        try {
+            await FetchTunnel(percent => {
+                tunnelDownloadPercent = percent;
+                Say("正在下载隧道程序 " + percent + "%");
+                PushPairing();
+            });
+            tunnelDownloading = false; tunnelDownloadPercent = -1;
+            Reconnect(); PushPairing();
+        } catch (Exception error) {
+            tunnelDownloading = false; tunnelDownloadPercent = -1;
+            Say("下载失败：" + error.Message + "。也可以自己下载 cloudflared-windows-amd64.exe，改名为 cloudflared.exe 放到 " + dataDir, true);
         }
     }
     void SyncSkinFromConsole(string skinName) {

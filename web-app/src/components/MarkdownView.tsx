@@ -2,6 +2,7 @@ import { memo } from 'preact/compat';
 import { useMemo } from 'preact/hooks';
 import { renderMarkdown } from '../runtime/markdown';
 import { HtmlArtifactFrame, extractRenderableHtmlBlock } from './HtmlArtifactFrame';
+import { _t } from '../runtime/i18n';
 
 interface Props {
   text: string;
@@ -19,9 +20,9 @@ export const MarkdownView = memo(function MarkdownView({ text }: Props) {
     if (!code) return;
     navigator.clipboard?.writeText(code).then(() => {
       const orig = target.textContent;
-      target.textContent = '已复制';
+      target.textContent = _t("已复制");
       window.setTimeout(() => {
-        target.textContent = orig || '复制';
+        target.textContent = orig || _t("复制");
       }, 1200);
     });
   };

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Thread } from '../runtime/threads';
+import { _t } from '../runtime/i18n';
 
 interface Props {
   items: Thread[];
@@ -40,12 +41,12 @@ export function SearchResults({ items, renderRow, onReturn }: Props) {
 
   return (
     <div class="side-scroll side-results">
-      <div class="side-label" role="status">搜索结果 · {items.length}</div>
+      <div class="side-label" role="status">{_t("搜索结果 ·")}{' '}{items.length}</div>
       <div
         ref={list}
         class="search-scroll"
         role="list"
-        aria-label="匹配的对话"
+        aria-label={_t("匹配的对话")}
         onScroll={(e) => setFirst(Math.floor(e.currentTarget.scrollTop / ROW_HEIGHT))}
         onKeyDown={(e) => {
           if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -71,7 +72,7 @@ export function SearchResults({ items, renderRow, onReturn }: Props) {
           }
         }}
       >
-        {items.length === 0 && <div class="side-empty">没有匹配的对话。试试项目名、工具名或消息中的关键词。</div>}
+        {items.length === 0 && <div class="side-empty">{_t("没有匹配的对话。试试项目名、工具名或消息中的关键词。")}</div>}
         <div role="presentation" style={{ height: items.length * ROW_HEIGHT, paddingTop: start * ROW_HEIGHT }}>
           {items.slice(start, end).map((t, offset) => (
             <div

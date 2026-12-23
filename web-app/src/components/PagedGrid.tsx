@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { _t } from '../runtime/i18n';
 
 interface Props<T> {
   items: T[];
@@ -39,15 +40,15 @@ export function PagedGrid<T>({ items, render, pageSize = 12, className = 'home-g
         {items.slice(start, start + pageSize).map((item, i) => render(item, start + i))}
       </div>
       {last > 0 && (
-        <nav class="grid-pager" aria-label="翻页">
-          {move('首页', '«', 0, !current)}
-          {move('上一页', '‹', current - 1, !current)}
+        <nav class="grid-pager" aria-label={_t("翻页")}>
+          {move(_t("首页"), '«', 0, !current)}
+          {move(_t("上一页"), '‹', current - 1, !current)}
           <span role="status">
             <span class="pager-range">{start + 1}–{Math.min(start + pageSize, items.length)} / {items.length}</span>
-            <span class="pager-pages">第 {current + 1}/{last + 1} 页</span>
+            <span class="pager-pages">{_t("第")}{' '}{current + 1}/{last + 1} {_t("页")}</span>
           </span>
-          {move('下一页', '›', current + 1, current === last)}
-          {move('末页', '»', last, current === last)}
+          {move(_t("下一页"), '›', current + 1, current === last)}
+          {move(_t("末页"), '»', last, current === last)}
         </nav>
       )}
     </>

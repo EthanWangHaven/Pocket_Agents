@@ -7,11 +7,16 @@ import { useConversation } from '../runtime/useConversation';
 import { toolBadgeStyle, toolLabel, toolMeta } from '../runtime/types';
 import { RunStatus } from './RunStatus';
 import { MarkdownView } from './MarkdownView';
+import { _t, _tt } from '../runtime/i18n';
+
+const placeOf = (t: Thread): string =>
+  t.project || t.folder.split(/[\\/]/).filter(Boolean).pop() || _t("未归项目");
 
 type BoardScope = 'active' | 'working' | 'open';
 
 interface Props {
   model: ThreadModel;
+  features: string[];
   onOpen: (t: Thread) => void;
   onNew: (dir?: string) => void;
   onChanged: () => void;
@@ -22,7 +27,7 @@ interface Props {
  * Multi-conversation live board ("并行看板"): watch multiple active AI threads side-by-side,
  * approve permission prompts inline, stop busy turns, or send quick follow-ups without switching away.
  */
-export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
+export function BoardView({ model, features, onOpen, onNew, onChanged, onToast }: Props) {
   const [scope, setScope] = useState<BoardScope>('active');
   const [cols, setCols] = useState<2 | 3>(() => (window.innerWidth >= 1440 ? 3 : 2));
   const [pinnedKeys, setPinnedKeys] = useState<string[]>([]);
@@ -60,9 +65,9 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
   };
 
   const summary = [
-    model.attention.length > 0 ? `${model.attention.length} 项待处理` : '',
-    model.running.length > 0 ? `${model.running.length} 段运行中` : '',
-    model.open.length > 0 ? `${model.open.length} 段已打开` : '',
+    model.attention.length > 0 ? _tt`${model.attention.length} 项待处理` : '',
+    model.running.length > 0 ? _tt`${model.running.length} 段运行中` : '',
+    model.open.length > 0 ? _tt`${model.open.length} 段已打开` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -71,13 +76,13 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
     <main class="board-page">
       <header class="board-head">
         <div class="board-head-text">
-          <h1>并行看板</h1>
+          <h1>{_t("并行看板")}</h1>
           <p class="home-sub">
-            {summary || '同屏查看多个活跃对话的实时进度，支持直接审批确认与快速追问'}
+            {summary || _t("同屏查看多个活跃对话的实时进度，支持直接审批确认与快速追问")}
           </p>
         </div>
         <div class="board-head-acts">
-          <div class="seg" role="tablist" aria-label="看板范围">
+          <div class="seg" role="tablist" aria-label={_t("看板范围")}>
             <button
               type="button"
               role="tab"
@@ -85,7 +90,7 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
               class={scope === 'active' ? 'on' : ''}
               onClick={() => setScope('active')}
             >
-              全部活跃 ({activeThreads.length})
+              {_t("全部活跃 (")}{activeThreads.length})
             </button>
             <button
               type="button"
@@ -94,7 +99,7 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
               class={scope === 'working' ? 'on' : ''}
               onClick={() => setScope('working')}
             >
-              待处理与运行中 ({model.attention.length + model.running.length})
+              {_t("待处理与运行中 (")}{model.attention.length + model.running.length})
             </button>
             <button
               type="button"
@@ -103,16 +108,14 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
               class={scope === 'open' ? 'on' : ''}
               onClick={() => setScope('open')}
             >
-              已打开 ({model.open.length})
+              {_t("已打开 (")}{model.open.length})
             </button>
           </div>
-          <div class="seg small board-cols" role="group" aria-label="列数">
+          <div class="seg small board-cols" role="group" aria-label={_t("列数")}>
             <button type="button" class={cols === 2 ? 'on' : ''} onClick={() => setCols(2)}>
-              2 列
-            </button>
+              {_t("2 列")}</button>
             <button type="button" class={cols === 3 ? 'on' : ''} onClick={() => setCols(3)}>
-              3 列
-            </button>
+              {_t("3 列")}</button>
           </div>
           {recentSaved.length > 0 && visible.length > 0 && (
             <button
@@ -120,12 +123,11 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
               class={`btn quiet small${pickingMore ? ' is-on' : ''}`}
               onClick={() => setPickingMore((v) => !v)}
             >
-              {pickingMore ? '收起列表' : '+ 加入对话'}
+              {pickingMore ? _t("收起列表") : _t("+ 加入对话")}
             </button>
           )}
           <button type="button" class="btn primary small" onClick={() => onNew()}>
-            新建对话
-          </button>
+            {_t("新建对话")}</button>
         </div>
       </header>
 
@@ -133,17 +135,15 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
         {visible.length === 0 ? (
           <div class="board-empty">
             <div class="board-empty-card">
-              <h2>当前没有{scope === 'working' ? '待处理或正在运行的' : scope === 'open' ? '已打开的' : '活跃的'}对话</h2>
+              <h2>{_t("当前没有")}{scope === 'working' ? _t("待处理或正在运行的") : scope === 'open' ? _t("已打开的") : _t("活跃的")}{_t("对话")}</h2>
               <p>
-                启动多个 AI 对话后，这里会自动把它们平铺在同一画面中，方便随时查看进度、批准权限或连续派发指令。
-              </p>
+                {_t("启动多个 AI 对话后，这里会自动把它们平铺在同一画面中，方便随时查看进度、批准权限或连续派发指令。")}</p>
               <div class="row-btns center">
                 <button type="button" class="btn primary" onClick={() => onNew()}>
-                  新建对话
-                </button>
+                  {_t("新建对话")}</button>
                 {scope !== 'active' && activeThreads.length > 0 && (
                   <button type="button" class="btn quiet" onClick={() => setScope('active')}>
-                    查看全部活跃 ({activeThreads.length})
+                    {_t("查看全部活跃 (")}{activeThreads.length})
                   </button>
                 )}
               </div>
@@ -152,7 +152,7 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
             {recentSaved.length > 0 && (
               <section class="board-recent">
                 <div class="home-sec-head">
-                  <h2>从最近对话加入看板</h2>
+                  <h2>{_t("从最近对话加入看板")}</h2>
                   <span class="sec-count">{recentSaved.length}</span>
                 </div>
                 <div class="home-list-card">
@@ -167,13 +167,11 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
                           <span class="hl-title">{t.title}</span>
                           {t.preview && <span class="hl-preview">{t.preview}</span>}
                         </span>
-                        <span class="hl-proj">{t.project || '未归项目'}</span>
+                        <span class="hl-proj">{placeOf(t)}</span>
                         <button type="button" class="btn quiet small" onClick={() => addToBoard(t.key)}>
-                          加入看板
-                        </button>
+                          {_t("加入看板")}</button>
                         <button type="button" class="link-btn" onClick={() => onOpen(t)}>
-                          打开
-                        </button>
+                          {_t("打开")}</button>
                       </div>
                     );
                   })}
@@ -185,7 +183,7 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
           <>
             {pickingMore && recentSaved.length > 0 && (
               <div class="board-picker">
-                <span class="board-picker-label">点击加入看板：</span>
+                <span class="board-picker-label">{_t("点击加入看板：")}</span>
                 {recentSaved.map((t) => (
                   <button
                     key={t.key}
@@ -210,6 +208,7 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
                   key={t.key}
                   thread={t}
                   removable={pinnedKeys.includes(t.key)}
+                  features={features}
                   onOpen={() => onOpen(t)}
                   onRemove={() => removeFromBoard(t.key)}
                   onChanged={onChanged}
@@ -227,6 +226,7 @@ export function BoardView({ model, onOpen, onNew, onChanged, onToast }: Props) {
 function BoardTile({
   thread: t,
   removable,
+  features,
   onOpen,
   onRemove,
   onChanged,
@@ -234,6 +234,7 @@ function BoardTile({
 }: {
   thread: Thread;
   removable: boolean;
+  features: string[];
   onOpen: () => void;
   onRemove: () => void;
   onChanged: () => void;
@@ -243,6 +244,7 @@ function BoardTile({
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [answering, setAnswering] = useState(false);
+  const [openingDesktop, setOpeningDesktop] = useState(false);
 
   const meta = toolMeta(t.tool);
   const livePhase = t.runtime === 'chat' ? conv.phase : null;
@@ -265,9 +267,9 @@ function BoardTile({
       if (m.role === 'ask') {
         return {
           id: m.askId || m.id,
-          title: m.title || '等待确认',
+          title: m.title || _t("等待确认"),
           text: m.text || t.preview,
-          options: m.options && m.options.length > 0 ? m.options : [{ id: 'allow', label: '允许' }, { id: 'deny', label: '拒绝' }],
+          options: m.options && m.options.length > 0 ? m.options : [{ id: 'allow', label: _t("允许") }, { id: 'deny', label: _t("拒绝") }],
         };
       }
     }
@@ -275,9 +277,9 @@ function BoardTile({
     if (!sa) return null;
     return {
       id: sa.id,
-      title: '等待确认',
+      title: _t("等待确认"),
       text: sa.text || t.preview,
-      options: sa.options && sa.options.length > 0 ? sa.options : [{ id: 'allow', label: '允许' }, { id: 'deny', label: '拒绝' }],
+      options: sa.options && sa.options.length > 0 ? sa.options : [{ id: 'allow', label: _t("允许") }, { id: 'deny', label: _t("拒绝") }],
     };
   }, [conv.messages, t.runtime, t.record?.ask, t.preview]);
 
@@ -289,16 +291,16 @@ function BoardTile({
 
   const statusInfo =
     phase === 'confirm'
-      ? { label: '等你确认', cls: 'st-bad', pulse: false }
+      ? { label: _t("等你确认"), cls: 'st-bad', pulse: false }
       : working
-        ? { label: '运行中', cls: 'st-busy', pulse: true }
+        ? { label: _t("运行中"), cls: 'st-busy', pulse: true }
         : phase === 'failed'
-          ? { label: '出错', cls: 'st-bad', pulse: false }
+          ? { label: _t("出错"), cls: 'st-bad', pulse: false }
           : t.needs === 'done'
-            ? { label: '已完成', cls: 'st-good', pulse: false }
+            ? { label: _t("已完成"), cls: 'st-good', pulse: false }
             : t.runtime !== 'idle'
-              ? { label: place ? `已打开 · ${place}` : '已打开', cls: 'st-open', pulse: false }
-              : { label: '已保存', cls: 'st-idle', pulse: false };
+              ? { label: place ? _tt`已打开 · ${place}` : _t("已打开"), cls: 'st-open', pulse: false }
+              : { label: _t("已保存"), cls: 'st-idle', pulse: false };
 
   const submitQuick = async (e: Event) => {
     e.preventDefault();
@@ -309,7 +311,7 @@ function BoardTile({
       if (t.runtime === 'chat' && t.terminal) {
         if (working && !canSteerWhileBusy(t)) {
           chatOutbox.enqueue(t.terminal.id, text, []);
-          onToast?.(`已加入“${t.title}”的待发队列`);
+          onToast?.(_tt`已加入“${t.title}”的待发队列`);
         } else {
           await chatOutbox.sendNow(t, text, []);
           onChanged();
@@ -320,19 +322,36 @@ function BoardTile({
       }
       setDraft('');
     } catch (err: any) {
-      onToast?.(err?.message || '发送失败', true);
+      onToast?.(err?.message || _t("发送失败"), true);
     } finally {
       setSending(false);
+    }
+  };
+
+  const canOpenDesktop = t.tool === 'claude' && Boolean(t.session) && features.includes('claude-desktop-resume')
+    && (t.runtime === 'idle' || (t.runtime === 'chat' && conv.messages.length > 0));
+
+  const handleDesktopOpen = async () => {
+    if (!canOpenDesktop || openingDesktop || working || phase === 'confirm') return;
+    setOpeningDesktop(true);
+    try {
+      await act.openInClaudeDesktop(t);
+      onToast?.(_t("已在 Claude 桌面端打开"));
+      onChanged();
+    } catch (err: any) {
+      onToast?.(err?.message || _t("打开 Claude 桌面端失败"), true);
+    } finally {
+      setOpeningDesktop(false);
     }
   };
 
   const handleStop = async () => {
     try {
       await act.stop(t);
-      onToast?.(`已请求停止“${t.title}”`);
+      onToast?.(_tt`已请求停止“${t.title}”`);
       onChanged();
     } catch (err: any) {
-      onToast?.(err?.message || '停止失败', true);
+      onToast?.(err?.message || _t("停止失败"), true);
     }
   };
 
@@ -343,7 +362,7 @@ function BoardTile({
       await act.answer(t, activeAsk.id, decision);
       onChanged();
     } catch (err: any) {
-      onToast?.(err?.message || '提交确认失败', true);
+      onToast?.(err?.message || _t("提交确认失败"), true);
     } finally {
       setAnswering(false);
     }
@@ -352,14 +371,14 @@ function BoardTile({
   return (
     <article class={`board-tile${phase === 'confirm' || phase === 'failed' ? ' is-alert' : working ? ' is-busy' : ''}`}>
       <div class="board-tile-head">
-        <button type="button" class="board-tile-title" onClick={onOpen} title={`打开完整对话：${t.title}`}>
+        <button type="button" class="board-tile-title" onClick={onOpen} title={_tt`打开完整对话：${t.title}`}>
           <span class="tool-mark" style={toolBadgeStyle(t.tool)} title={meta.label}>
             {meta.mono}
           </span>
           <span class="bt-meta">
             <strong>{t.title}</strong>
             <span>
-              {t.project || '未归项目'} · {toolLabel(t.tool)} · {formatRelativeTime(t.at)}
+              {placeOf(t)} · {toolLabel(t.tool)} · {formatRelativeTime(t.at)}
             </span>
           </span>
         </button>
@@ -375,16 +394,25 @@ function BoardTile({
         <span class="board-tile-acts">
           {stop.ok && (
             <button type="button" class="link-btn danger-link" onClick={handleStop}>
-              停止
-            </button>
+              {_t("停止")}</button>
+          )}
+          {canOpenDesktop && (
+            <button
+              type="button"
+              class="link-btn"
+              disabled={openingDesktop || working || phase === 'confirm'}
+              onClick={handleDesktopOpen}
+              title={working || phase === 'confirm'
+                ? _t("这轮回答结束后才能在 Claude 桌面端打开")
+                : _t("把这段对话导入 Claude 桌面端；以后在 Claude 桌面端也能看到并继续")}
+            >
+              {openingDesktop ? _t("正在打开…") : _t("桌面端")}</button>
           )}
           <button type="button" class="link-btn" onClick={onOpen}>
-            全屏打开
-          </button>
+            {_t("全屏打开")}</button>
           {removable && (
-            <button type="button" class="link-btn muted-link" onClick={onRemove} title="从看板移出">
-              移出
-            </button>
+            <button type="button" class="link-btn muted-link" onClick={onRemove} title={_t("从看板移出")}>
+              {_t("移出")}</button>
           )}
         </span>
       </div>
@@ -392,14 +420,13 @@ function BoardTile({
       <div class="board-tile-body">
         {t.runtime === 'screen' ? (
           <div class="board-screen-note">
-            <span>正在终端界面中运行</span>
+            <span>{_t("正在终端界面中运行")}</span>
             <button type="button" class="btn quiet small" onClick={onOpen}>
-              打开终端查看
-            </button>
+              {_t("打开终端查看")}</button>
           </div>
         ) : activeAsk ? (
           <div class="board-ask">
-            <div class="board-ask-title">{activeAsk.title || '需要你的确认'}</div>
+            <div class="board-ask-title">{activeAsk.title || _t("需要你的确认")}</div>
             <pre class="board-ask-text">{activeAsk.text || t.preview}</pre>
             <div class="board-ask-acts">
               {activeAsk.options.map((opt) => (
@@ -416,15 +443,15 @@ function BoardTile({
             </div>
           </div>
         ) : conv.loading && recentItems.length === 0 ? (
-          <div class="board-placeholder">正在读取最新进度…</div>
+          <div class="board-placeholder">{_t("正在读取最新进度…")}</div>
         ) : recentItems.length === 0 ? (
-          <div class="board-placeholder">{t.preview || '等待开始对话…'}</div>
+          <div class="board-placeholder">{t.preview || _t("等待开始对话…")}</div>
         ) : (
           <div class="board-feed">
             {recentItems.map((m, idx) => (
               <div key={m.id || idx} class={`bf-item role-${m.role}`}>
                 <span class="bf-tag">
-                  {m.role === 'user' ? '我' : m.role === 'tool' ? m.title || '步骤' : m.role === 'error' ? '错误' : meta.short}
+                  {m.role === 'user' ? _t("我") : m.role === 'tool' ? m.title || _t("步骤") : m.role === 'error' ? _t("错误") : meta.short}
                 </span>
                 <div class="bf-text">{m.role === 'assistant' && m.text
                   ? <MarkdownView text={m.text} />
@@ -443,17 +470,17 @@ function BoardTile({
             disabled={!say.ok || sending || phase === 'confirm'}
             placeholder={
               phase === 'confirm'
-                ? '请先在上方回答确认请求'
+                ? _t("请先在上方回答确认请求")
                 : !say.ok
-                  ? say.why || '当前不可直接发送'
+                  ? say.why || _t("当前不可直接发送")
                   : working
-                    ? canSteerWhileBusy(t) ? '补充要求（Enter 直接发送）…' : '补充要求（Enter 加入待发）…'
-                    : '快速发送一条指令…'
+                    ? canSteerWhileBusy(t) ? _t("补充要求（Enter 直接发送）…") : _t("补充要求（Enter 加入待发）…")
+                    : _t("快速发送一条指令…")
             }
             onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
           />
           <button type="submit" class="btn primary small" disabled={!draft.trim() || sending || !say.ok || phase === 'confirm'}>
-            {working && !canSteerWhileBusy(t) ? '待发' : '发送'}
+            {working && !canSteerWhileBusy(t) ? _t("待发") : _t("发送")}
           </button>
         </form>
       )}

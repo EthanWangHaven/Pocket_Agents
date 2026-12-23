@@ -92,7 +92,9 @@ def main():
             browser = pictures.Browser(chrome, temporary)
             value, until = browser.value, browser.until
             browser.ask("Page.addScriptToEvaluateOnNewDocument", source="window.__errors = []; addEventListener('error', e => __errors.push(String(e.message)));"
-                        " addEventListener('unhandledrejection', e => __errors.push('rejected: ' + (e.reason && e.reason.message || e.reason)));")
+                        " addEventListener('unhandledrejection', e => __errors.push('rejected: ' + (e.reason && e.reason.message || e.reason)));"
+                        # The first-run guide is covered by its own check; these tests start from an already-onboarded console.
+                        " try { localStorage.setItem('rcli-onboarded', '1'); localStorage.setItem('rcli-lang', 'zh'); } catch (e) {}")
             origin = "http://127.0.0.1:%d" % port
             q = json.dumps
             titles = "Array.from(document.querySelectorAll('.proj .th-row .th-title')).map(n => n.textContent)"
@@ -105,7 +107,7 @@ def main():
 
             # ---- the list: conversations by project, each once; today badges and sidebar filters
             browser.open(origin + "/console/#p=" + PASSWORD, "document.querySelectorAll('.proj .th-row').length === 3", "the console's list", **WIDE)
-            until("document.documentElement.dataset.skin === 'pixel' && document.querySelector('.brand-mark')?.naturalWidth === 180", "fresh install theme and logo")
+            until("document.documentElement.dataset.skin === 'pixel' && document.querySelector('.brand .brand-script')?.textContent.trim() === 'Pocket Agents'", "fresh install theme and logo")
             assert value("RemoteAiConsoleIdle()") == "home"
             assert sorted(value(titles)) == sorted(["整理周报", "补充单元测试", "结算页金额多一位小数"]), value(titles)
             assert value("document.querySelectorAll('.proj-name').length") == 2

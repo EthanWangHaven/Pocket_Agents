@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { gitBranches, gitCheckout } from '../runtime/api';
 import { modalOpen } from '../runtime/useModal';
 import type { GitBranchEntry } from '../runtime/types';
+import { _t } from '../runtime/i18n';
 
 interface Props {
   project: string;
@@ -72,7 +73,7 @@ export function BranchMenu({ project, worktree, known, onChanged }: Props) {
       onChanged?.(now);
       load();
     } catch (err: any) {
-      setProblem(err?.message || '切换分支失败');
+      setProblem(err?.message || _t("切换分支失败"));
     } finally {
       setBusy(false);
     }
@@ -85,7 +86,7 @@ export function BranchMenu({ project, worktree, known, onChanged }: Props) {
         type="button"
         class="chip mono"
         aria-expanded={open}
-        title={`${worktree ? '独立工作区分支' : '项目当前分支'} ${current}`}
+        title={`${worktree ? _t("独立工作区分支") : _t("项目当前分支")} ${current}`}
         onClick={() => {
           setOpen((v) => !v);
           if (!open) load();
@@ -98,7 +99,7 @@ export function BranchMenu({ project, worktree, known, onChanged }: Props) {
           <path d="M6 7v6M14 9c0 3-4 3-8 4" fill="none" stroke="currentColor" stroke-width="1.5" />
         </svg>
         <span class="branch-name">{current}</span>
-        {worktree ? <span class="chip-note">独立</span> : null}
+        {worktree ? <span class="chip-note">{_t("独立")}</span> : null}
       </button>
       {open && (
         <div class="pop branch-pop">
@@ -111,13 +112,12 @@ export function BranchMenu({ project, worktree, known, onChanged }: Props) {
           >
             <input
               type="text"
-              placeholder="新分支名"
+              placeholder={_t("新分支名")}
               value={name}
               onInput={(e) => setName((e.target as HTMLInputElement).value)}
             />
             <button type="submit" class="btn primary small" disabled={busy || !name.trim()}>
-              新建
-            </button>
+              {_t("新建")}</button>
           </form>
           {problem && <div class="pop-note bad">{problem}</div>}
           <div class="branch-list">

@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Thread, ThreadModel } from '../runtime/threads';
 import { useModal } from '../runtime/useModal';
 import { toolBadgeStyle, toolMeta } from '../runtime/types';
+import { _t } from '../runtime/i18n';
 
 export interface Command {
   label: string;
@@ -67,16 +68,16 @@ export function CommandPalette({ model, commands, onOpen, onClose }: Props) {
 
   return (
     <div class="dlg-back top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={panel} class="palette" role="dialog" aria-modal="true" aria-label="快速跳转" tabIndex={-1}>
+      <div ref={panel} class="palette" role="dialog" aria-modal="true" aria-label={_t("快速跳转")} tabIndex={-1}>
         <input
           type="search"
           role="combobox"
-          aria-label="搜索对话、项目或快捷命令"
+          aria-label={_t("搜索对话、项目或快捷命令")}
           aria-expanded="true"
           aria-autocomplete="list"
           aria-controls="palette-results"
           aria-activedescendant={rows.length ? `command-${chosen}` : undefined}
-          placeholder="搜索对话、项目或快捷命令…"
+          placeholder={_t("搜索对话、项目或快捷命令…")}
           value={query}
           onInput={(e) => {
             setQuery((e.target as HTMLInputElement).value);
@@ -99,9 +100,9 @@ export function CommandPalette({ model, commands, onOpen, onClose }: Props) {
             }
           }}
         />
-        <div class="palette-list" id="palette-results" role="listbox" aria-label="匹配结果">
-          {rows.length === 0 && <div class="pane-empty">没有找到匹配的对话或命令</div>}
-          {cmdRows.length > 0 && <div class="palette-sec">快捷操作</div>}
+        <div class="palette-list" id="palette-results" role="listbox" aria-label={_t("匹配结果")}>
+          {rows.length === 0 && <div class="pane-empty">{_t("没有找到匹配的对话或命令")}</div>}
+          {cmdRows.length > 0 && <div class="palette-sec">{_t("快捷操作")}</div>}
           {cmdRows.map((r, i) => (
             <button key={r.key} type="button" {...option(i)}>
               <span class="tool-mark tiny cmd">›</span>
@@ -109,7 +110,7 @@ export function CommandPalette({ model, commands, onOpen, onClose }: Props) {
               {r.sub && <kbd class="palette-kbd">{r.sub}</kbd>}
             </button>
           ))}
-          {threadRows.length > 0 && <div class="palette-sec">对话</div>}
+          {threadRows.length > 0 && <div class="palette-sec">{_t("对话")}</div>}
           {threadRows.map((r, idx) => {
             const i = cmdRows.length + idx;
             return (
@@ -127,9 +128,9 @@ export function CommandPalette({ model, commands, onOpen, onClose }: Props) {
           })}
         </div>
         <div class="palette-foot">
-          <span>↑↓ 选择</span>
-          <span>Enter 打开</span>
-          <span>Esc 关闭</span>
+          <span>{_t("↑↓ 选择")}</span>
+          <span>{_t("Enter 打开")}</span>
+          <span>{_t("Esc 关闭")}</span>
         </div>
       </div>
     </div>

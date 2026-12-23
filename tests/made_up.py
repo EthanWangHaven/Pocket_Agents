@@ -12,15 +12,15 @@ from pathlib import Path
 
 class Homes:
     def __init__(self, folder):
-        self.claude, self.codex, self.agy = Path(folder) / "claude-home", Path(folder) / "codex-home", Path(folder) / "agy-home"
-        for made in (self.agy,self.claude / "projects", self.claude / "sessions", self.codex / "sessions" / "2026" / "10" / "11", self.codex / "thread-writer-locks"):
+        self.claude, self.codex, self.agy, self.dsh = Path(folder) / "claude-home", Path(folder) / "codex-home", Path(folder) / "agy-home", Path(folder) / "dsh-home"
+        for made in (self.agy, self.dsh, self.claude / "projects", self.claude / "sessions", self.codex / "sessions" / "2026" / "10" / "11", self.codex / "thread-writer-locks"):
             made.mkdir(parents=True, exist_ok=True)
         self.locks = []
         self.holders = []
         self.rollouts = {}
 
     def environment(self, **more):
-        return dict(os.environ, PYTHONUTF8="1", CLAUDE_CONFIG_DIR=str(self.claude), CODEX_HOME=str(self.codex), AGY_HOME=str(self.agy), **more)
+        return dict(os.environ, PYTHONUTF8="1", CLAUDE_CONFIG_DIR=str(self.claude), CODEX_HOME=str(self.codex), AGY_HOME=str(self.agy), DSH_HOME=str(self.dsh), **more)
 
     def claude_saved(self, folder, session, title, hours_ago, said=("帮我看看", "好的。"), entry=None, worked=()):
         """A conversation Claude Code saved for a folder, named, and last used that many hours ago. `entry`: what

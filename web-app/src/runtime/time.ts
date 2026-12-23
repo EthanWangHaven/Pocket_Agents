@@ -1,3 +1,5 @@
+
+import { _t, _tt } from './i18n';
 /** Normalizes Unix timestamps in seconds or milliseconds to epoch milliseconds (0 if missing/invalid). */
 export function normalizeMs(raw?: number | null): number {
   const n = Number(raw);
@@ -63,8 +65,8 @@ export function formatRelativeTime(raw?: number | null, now = Date.now()): strin
   const ms = normalizeMs(raw);
   if (!ms) return '';
   const diffSec = Math.max(0, Math.floor((now - ms) / 1000));
-  if (diffSec < 60) return '刚刚';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
+  if (diffSec < 60) return _t("刚刚");
+  if (diffSec < 3600) return _tt`${Math.floor(diffSec / 60)} 分钟前`;
 
   const d = new Date(ms);
   const cur = new Date(now);
@@ -72,11 +74,11 @@ export function formatRelativeTime(raw?: number | null, now = Date.now()): strin
   const startYesterday = startToday - 86400 * 1000;
 
   if (ms >= startToday) {
-    return `${Math.max(1, Math.floor(diffSec / 3600))} 小时前`;
+    return _tt`${Math.max(1, Math.floor(diffSec / 3600))} 小时前`;
   }
   const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   if (ms >= startYesterday) {
-    return `昨天 ${hm}`;
+    return _tt`昨天 ${hm}`;
   }
   if (d.getFullYear() === cur.getFullYear()) {
     return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`;

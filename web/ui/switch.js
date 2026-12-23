@@ -12,8 +12,8 @@
 (() => {
   'use strict';
   const { ui } = window.RemoteSheet, { el } = ui;
-  const TOOLS = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', gemini: 'Gemini CLI', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro CLI', copilot: 'GitHub Copilot', pi: 'Pi', dsh: 'DeepSeek Harness' };
-  const SHORT = { claude: 'Claude', codex: 'Codex', agy: 'Agy', gemini: 'Gemini', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro', copilot: 'Copilot', pi: 'Pi', dsh: 'DSH' };
+  const TOOLS = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity CLI', gemini: 'Gemini CLI', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro CLI', copilot: 'GitHub Copilot', pi: 'Pi', dsh: 'DeepSeek Harness' , qwen: 'Qwen Code', kimi: 'Kimi Code', minimax: 'MiniMax Code', goose: 'Goose', kilo: 'Kilo Code', omp: 'Oh My Pi', auggie: 'Auggie', codebuddy: 'CodeBuddy' };
+  const SHORT = { claude: 'Claude', codex: 'Codex', agy: 'Agy', gemini: 'Gemini', opencode: 'OpenCode', cursor: 'Cursor', cline: 'Cline', kiro: 'Kiro', copilot: 'Copilot', pi: 'Pi', dsh: 'DSH' , qwen: 'Qwen', kimi: 'Kimi', minimax: 'MiniMax', goose: 'Goose', kilo: 'Kilo', omp: 'OMP', auggie: 'Auggie', codebuddy: 'CodeBuddy' };
   const iconOf = tool => ['claude', 'codex', 'agy'].includes(tool) ? tool : 'spark';
   const tint = tool => ['claude', 'agy'].includes(tool) ? tool : 'codex';
 

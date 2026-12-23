@@ -124,7 +124,8 @@ public final class MainActivity extends Activity {
     private EditText nameBox, addressBox, passwordBox;
     private GithubUpdater updater;
     private Scanner scanner;
-    private String screen = "";                 // one of the tabs ("home", "projects", "together", "me"), "add", "scan" or "web"
+    private String screen = "";                 // one of the tabs ("home", "projects", "together", "me"), "add", "scan", "onboard" or "web"
+    private int onboardStep = 0;                // the page of the first-run guide that is shown now
     private final Runnable watch = this::checkConnection;
     private boolean foreground;
     private String currentOrigin = "", currentComputerUrl = "";
@@ -225,7 +226,9 @@ public final class MainActivity extends Activity {
             appTab = state.getString("appTab", "home");
             currentOrigin = state.getString("origin", "");
         }
-        if (!opened) home("");
+        if (opened) prefs.edit().putBoolean("onboarded", true).apply();
+        else if (prefs.getBoolean("onboarded", false)) home("");
+        else beginOnboarding();
         updater.checkIfDue();
     }
 
@@ -389,6 +392,27 @@ public final class MainActivity extends Activity {
     }
 
     // ---- the app's own lists: back to the one that was open last, or to 任务 with what went wrong
+    // ---- the first-run guide: five pages, only the first time the app is opened; then never again
+    void beginOnboarding() { onboard(0); }
+    void onboard(int step) {
+        int previous = onboardStep;
+        onboardStep = Math.max(0, Math.min(Onboarding.PAGES - 1, step));
+        repaint();
+        View page = new Onboarding(this, kit).build(onboardStep);
+        show(page, "onboard");
+        bars(kit.PANEL);
+        if (onboardStep != previous) {
+            // Page-to-page motion, matching the desktop console: forward comes in from the right, back from the left.
+            page.setAlpha(0f);
+            page.setTranslationX(kit.dp(onboardStep > previous ? 28 : -28));
+            page.animate().alpha(1f).translationX(0f).setDuration(320).setInterpolator(new DecelerateInterpolator()).start();
+        }
+    }
+    void finishOnboarding() {
+        prefs.edit().putBoolean("onboarded", true).apply();
+        onboardStep = 0;
+        home("");
+    }
     void home(String problem) {
         pairingRecord = "";
         repaint();
@@ -1179,6 +1203,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if ("onboard".equals(screen)) { if (onboardStep > 0) onboard(onboardStep - 1); else finishOnboarding(); return; }
         if ("home".equals(screen) && bench.back()) return;
         if ("computer".equals(screen)) { home(""); return; }
         if ("reminders".equals(screen)) { appPage("me"); return; }

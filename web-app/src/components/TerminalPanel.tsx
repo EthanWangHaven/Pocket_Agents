@@ -4,6 +4,7 @@ import { fetchProjectScripts, terminalEmbedUrl, terminalOp } from '../runtime/ap
 import type { ProjectScriptEntry, TerminalEntry } from '../runtime/types';
 import { ContextMenu, type MenuState } from './ContextMenu';
 import { RetainedPaneHost } from './RetainedPaneHost';
+import { _t, _tt } from '../runtime/i18n';
 
 interface Props {
   project: string;
@@ -95,7 +96,7 @@ export function TerminalPanel({ project, worktree, shells, focus, onClose, onCha
       }
       onChanged();
     } catch (err: any) {
-      setProblem(err?.message || '终端没有打开');
+      setProblem(err?.message || _t("终端没有打开"));
     }
   };
 
@@ -105,7 +106,7 @@ export function TerminalPanel({ project, worktree, shells, focus, onClose, onCha
       await terminalOp({ action: 'close', terminal: id });
       onChanged();
     } catch (err: any) {
-      setProblem(err?.message || '终端没有关闭');
+      setProblem(err?.message || _t("终端没有关闭"));
     }
   };
 
@@ -139,16 +140,15 @@ export function TerminalPanel({ project, worktree, shells, focus, onClose, onCha
           {ordered.map((t) => (
             <span key={t.id} class={`term-tab${t.id === active ? ' on' : ''}`}>
               <button type="button" onClick={() => setActive(t.id)} title={t.dir}>
-                {t.dir === project ? t.title || '终端' : `${t.dir} · ${t.title || '终端'}`}
+                {t.dir === project ? t.title || _t("终端") : `${t.dir} · ${t.title || _t("终端")}`}
               </button>
-              <button type="button" class="term-x" onClick={() => close(t.id)} aria-label="关闭终端">
+              <button type="button" class="term-x" onClick={() => close(t.id)} aria-label={_t("关闭终端")}>
                 ×
               </button>
             </span>
           ))}
-          <button type="button" class="btn quiet small" disabled={!project} onClick={() => open()} title={project ? `在 ${project} 中打开终端` : '先选一个项目'}>
-            + 终端
-          </button>
+          <button type="button" class="btn quiet small" disabled={!project} onClick={() => open()} title={project ? _tt`在 ${project} 中打开终端` : _t("先选一个项目")}>
+            {_t("+ 终端")}</button>
           {scripts.length > 0 && (
             <button
               type="button"
@@ -161,22 +161,21 @@ export function TerminalPanel({ project, worktree, shells, focus, onClose, onCha
                 })
               }
             >
-              运行脚本
-            </button>
+              {_t("运行脚本")}</button>
           )}
         </div>
         {problem && <span class="term-problem">{problem}</span>}
-        <button type="button" class="icon-btn" onClick={onClose} title="收起 (Ctrl+J)" aria-label="收起">
+        <button type="button" class="icon-btn" onClick={onClose} title={_t("收起 (Ctrl+J)")} aria-label={_t("收起")}>
           ×
         </button>
       </div>
       <div class="term-body">
         {mounted.length === 0 ? (
-          <div class="pane-empty">{project ? `在 ${project} 中打开一个终端` : '先选一个项目'}</div>
+          <div class="pane-empty">{project ? _tt`在 ${project} 中打开一个终端` : _t("先选一个项目")}</div>
         ) : (
           mounted.map((id) => (
             <RetainedPaneHost key={id} paneId={`term:${id}`} active={id === active} anchorName={`--rcli-term-${id.slice(0, 8)}`}>
-              <iframe src={terminalEmbedUrl(id)} title="终端" class="screen-frame" />
+              <iframe src={terminalEmbedUrl(id)} title={_t("终端")} class="screen-frame" />
             </RetainedPaneHost>
           ))
         )}

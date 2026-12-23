@@ -1,5 +1,6 @@
 import { normalizeMs } from './time';
 import { toolLabel, toolShort, type DeviceInfo, type SessionEntry, type TeamCardEntry, type TerminalEntry } from './types';
+import { _t, _tt } from './i18n';
 
 /**
  * One conversation, wherever it runs. A conversation is its tool and its id in that tool; the terminals the computer
@@ -24,6 +25,14 @@ export const CHAT_TOOL_FEATURES: Record<string, string> = {
   copilot: 'chat-copilot',
   pi: 'chat-pi',
   dsh: 'chat-dsh',
+  qwen: 'chat-qwen',
+  kimi: 'chat-kimi',
+  minimax: 'chat-minimax',
+  goose: 'chat-goose',
+  kilo: 'chat-kilo',
+  omp: 'chat-omp',
+  auggie: 'chat-auggie',
+  codebuddy: 'chat-codebuddy',
 };
 
 export function isChatTool(tool: string, features?: readonly string[]): boolean {
@@ -154,6 +163,16 @@ export function threadSearchIndex(threads: Thread[]) {
   };
 }
 
+/** Keeps the most recently updated conversations, plus any running or pinned ones. `max` <= 0 shows everything. */
+export function limitSessions(records: SessionEntry[], max: number): SessionEntry[] {
+  if (!max || max <= 0 || records.length <= max) return records;
+  const sorted = records.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const keep = new Set<string>();
+  for (const s of sorted.slice(0, max)) keep.add(s.tool + ':' + s.id);
+  for (const s of records) if (s.live || s.now || s.pinned) keep.add(s.tool + ':' + s.id);
+  return records.filter((s) => keep.has(s.tool + ':' + s.id));
+}
+
 export function buildThreads(
   device: DeviceInfo | null,
   terminals: TerminalEntry[],
@@ -235,7 +254,7 @@ export function buildThreads(
     else if (t.runtime !== 'idle') open.push(t);
     else saved.push(t);
     if (!t.project) {
-      if (t.runtime !== 'idle' || t.needs) loose.push(t);
+      loose.push(t);
       continue;
     }
     const g = group(t.project);
@@ -311,7 +330,7 @@ function fromTerminal(key: string, t: TerminalEntry, seenAt: number, now: number
   const chat = t.form === 'chat';
   if (LIVE(t)) {
     thread.runtime = chat ? 'chat' : 'screen';
-    thread.place = chat ? '对话' : '终端';
+    thread.place = chat ? _t("对话") : _t("终端");
     const asking = (t.ask || '').trim().length > 0 || t.phase === 'confirm' || t.status === 'confirm';
     thread.busy = !asking && (t.phase === 'busy' || t.status === 'busy' || t.state === 'starting');
     const finishedAt = phaseAt || thread.at;
@@ -327,7 +346,7 @@ function fromTerminal(key: string, t: TerminalEntry, seenAt: number, now: number
       (t.exit_code !== undefined && t.exit_code !== 0) ||
       (Boolean(t.error) && !restartNotice);
     if (failed && isFresh(thread.at, now) && (thread.at > 0 ? thread.at > seenAt : seenAt <= 0)) thread.needs = 'failed';
-    thread.preview = failed ? t.error || `程序异常退出（代码 ${t.exit_code}）` : (t.said || '').trim();
+    thread.preview = failed ? t.error || _tt`程序异常退出（代码 ${t.exit_code}）` : (t.said || '').trim();
   }
   return thread;
 }
@@ -339,7 +358,7 @@ function applyRecord(thread: Thread, s: SessionEntry, seenAt: number, now: numbe
   thread.at = Math.max(thread.at, at);
   if (s.live) {
     thread.runtime = 'elsewhere';
-    thread.place = s.origin || s.kind || '电脑上';
+    thread.place = s.origin || s.kind || _t("电脑上");
     const inUse = s.now !== false;
     const asking = Boolean(s.ask) || (inUse && s.status === 'confirm');
     thread.busy = !asking && inUse && s.status === 'busy';
@@ -390,60 +409,60 @@ const yes: Ability = { ok: true };
 const no = (why: string): Ability => ({ ok: false, why });
 
 export function canSay(t: Thread): Ability {
-  if (t.runtime === 'chat') return t.needs === 'confirm' ? no('先回答它的确认请求') : yes;
-  if (t.runtime === 'screen') return no('在终端里直接输入');
-  if (t.runtime === 'idle') return isChatTool(t.tool) ? yes : no('这个工具只能在终端里继续');
+  if (t.runtime === 'chat') return t.needs === 'confirm' ? no(_t("先回答它的确认请求")) : yes;
+  if (t.runtime === 'screen') return no(_t("在终端里直接输入"));
+  if (t.runtime === 'idle') return isChatTool(t.tool) ? yes : no(_t("这个工具只能在终端里继续"));
   const s = t.record;
   const ways = s?.ways || {};
   const reach = Array.isArray(s?.reach) ? s!.reach! : [];
   if (ways.say || reach.includes('say') || s?.transport === 'codex-desktop' || s?.transport === 'agy-desktop') return yes;
-  return no(s?.why?.say || '电脑上的这个窗口不接收外来消息，可以接管到这里继续');
+  return no(s?.why?.say || _t("电脑上的这个窗口不接收外来消息，可以接管到这里继续"));
 }
 
 export function canStop(t: Thread): Ability {
-  if (!t.busy) return no('没有在执行');
+  if (!t.busy) return no(_t("没有在执行"));
   if (t.runtime === 'chat') return yes;
-  if (t.runtime === 'screen') return no('在终端里按 Esc 或 Ctrl+C');
+  if (t.runtime === 'screen') return no(_t("在终端里按 Esc 或 Ctrl+C"));
   const s = t.record;
   if (s?.ways?.stop || (Array.isArray(s?.reach) && s!.reach!.includes('stop')) || s?.transport) return yes;
-  return no(s?.why?.stop || '这个窗口不接受外来的停止');
+  return no(s?.why?.stop || _t("这个窗口不接受外来的停止"));
 }
 
 export function canEnd(t: Thread): Ability {
   if (t.runtime === 'chat' || t.runtime === 'screen') return yes;
   if (t.runtime === 'elsewhere') {
     const s = t.record;
-    return s?.ways?.end === 'process' || s?.can_takeover ? yes : no(s?.takeover_reason || '无法确认是哪个程序打开了它');
+    return s?.ways?.end === 'process' || s?.can_takeover ? yes : no(s?.takeover_reason || _t("无法确认是哪个程序打开了它"));
   }
-  return no('没有在运行');
+  return no(_t("没有在运行"));
 }
 
 /** Showing a conversation the other way: 'chat' or 'screen', or why it cannot be. */
 export function canReopen(t: Thread, features: string[]): Ability & { to?: 'chat' | 'screen' } {
-  if (!['claude', 'codex'].includes(t.tool)) return no('只有 Claude Code 和 Codex 能切换');
+  if (!['claude', 'codex'].includes(t.tool)) return no(_t("只有 Claude Code 和 Codex 能切换"));
   if (t.runtime === 'idle') return { ok: true, to: 'screen' };
-  if (t.runtime === 'elsewhere') return no('它开在电脑的其它窗口里');
-  if (!features.includes('reopen')) return no('电脑端版本较旧，请更新');
-  if (!t.session) return no('发一条消息后才能切换');
-  if (t.team) return no('协作任务中的对话不能切换');
-  if (t.busy || t.needs === 'confirm') return no('等这一轮结束或先停止');
+  if (t.runtime === 'elsewhere') return no(_t("它开在电脑的其它窗口里"));
+  if (!features.includes('reopen')) return no(_t("电脑端版本较旧，请更新"));
+  if (!t.session) return no(_t("发一条消息后才能切换"));
+  if (t.team) return no(_t("协作任务中的对话不能切换"));
+  if (t.busy || t.needs === 'confirm') return no(_t("等这一轮结束或先停止"));
   return { ok: true, to: t.runtime === 'chat' ? 'screen' : 'chat' };
 }
 
 /** Restarting a live conversation process in-place to reload cold-loaded configs (MCP, skills, rules, env). */
 export function canRestart(t: Thread, features: string[]): Ability {
-  if (t.runtime === 'idle') return no('未打开的对话发送消息时会自动重新启动进程');
-  if (t.runtime === 'elsewhere') return no('开在电脑其它窗口的对话请先接管到这里');
-  if (!t.terminal) return no('这段对话没有可重启的后台进程');
-  if (t.busy) return no('正在执行中，请等这一轮结束或先停止');
-  if (t.needs === 'confirm') return no('请先回答它的确认请求');
-  if (t.team && !features.includes('teams-v2')) return no('电脑端版本较旧，请更新');
+  if (t.runtime === 'idle') return no(_t("未打开的对话发送消息时会自动重新启动进程"));
+  if (t.runtime === 'elsewhere') return no(_t("开在电脑其它窗口的对话请先接管到这里"));
+  if (!t.terminal) return no(_t("这段对话没有可重启的后台进程"));
+  if (t.busy) return no(_t("正在执行中，请等这一轮结束或先停止"));
+  if (t.needs === 'confirm') return no(_t("请先回答它的确认请求"));
+  if (t.team && !features.includes('teams-v2')) return no(_t("电脑端版本较旧，请更新"));
   return yes;
 }
 
 export function canTakeOver(t: Thread): Ability {
   if (t.runtime !== 'elsewhere') return no('');
-  return t.record?.can_takeover ? yes : no(t.record?.takeover_reason || '无法确认是哪个程序打开了它');
+  return t.record?.can_takeover ? yes : no(t.record?.takeover_reason || _t("无法确认是哪个程序打开了它"));
 }
 
 /** Whether sending a message can seamlessly take over an idle external CLI into a Pocket Agents chat. */
@@ -461,21 +480,21 @@ export function forwardTargets(from: Thread, threads: Thread[]): Thread[] {
 }
 
 export function canHandOff(t: Thread, features: string[], threads?: Thread[]): Ability {
-  if (!features.includes('work')) return no('电脑端版本较旧，请更新');
-  if (!t.session) return no(t.team ? '发一条消息后才能换 AI' : '发一条消息后才能转发');
-  if (!t.record && !t.team) return no('电脑还没有列出这段对话，稍后再试');
-  if (!t.team && threads && forwardTargets(t, threads).length === 0) return no('没有其他开着的对话可接收');
+  if (!features.includes('work')) return no(_t("电脑端版本较旧，请更新"));
+  if (!t.session) return no(t.team ? _t("发一条消息后才能换 AI") : _t("发一条消息后才能转发"));
+  if (!t.record && !t.team) return no(_t("电脑还没有列出这段对话，稍后再试"));
+  if (!t.team && threads && forwardTargets(t, threads).length === 0) return no(_t("没有其他开着的对话可接收"));
   return yes;
 }
 
 export function canArchive(t: Thread): Ability {
-  return t.runtime === 'idle' && t.record ? yes : no('只能归档没有运行的对话');
+  return t.runtime === 'idle' && t.record ? yes : no(_t("只能归档没有运行的对话"));
 }
 
 export function runtimeLabel(t: Thread): string {
-  if (t.runtime === 'chat') return '对话';
-  if (t.runtime === 'screen') return '终端';
-  if (t.runtime === 'elsewhere') return t.place || '电脑上';
+  if (t.runtime === 'chat') return _t("对话");
+  if (t.runtime === 'screen') return _t("终端");
+  if (t.runtime === 'elsewhere') return t.place || _t("电脑上");
   return '';
 }
 

@@ -12,6 +12,7 @@ import {
 import type { GitCheckpointEntry, GitFileSummary, GitStatusResponse } from '../runtime/types';
 import { ContextMenu, SEP, type MenuState } from './ContextMenu';
 import { SelectPopover } from './SelectPopover';
+import { _t, _tt } from '../runtime/i18n';
 
 export interface DiffTarget {
   project: string;
@@ -57,7 +58,7 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
       setSnapshots(cps.checkpoints || []);
       setChosen(Object.fromEntries((res.files || []).map((f) => [f.path, true])));
     } catch (err: any) {
-      setNote({ text: err?.message || '读不到 Git 状态', bad: true });
+      setNote({ text: err?.message || _t("读不到 Git 状态"), bad: true });
     } finally {
       setLoading(false);
     }
@@ -84,14 +85,14 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
       setNote({ text: await work() });
       await refresh();
     } catch (err: any) {
-      setNote({ text: err?.message || '没有完成', bad: true, fixKind });
+      setNote({ text: err?.message || _t("没有完成"), bad: true, fixKind });
     } finally {
       setBusy(false);
     }
   };
 
-  if (!project) return <div class="pane-empty">打开一段对话或选一个项目，这里显示它的改动。</div>;
-  if (status && !status.is_repo) return <div class="pane-empty">{project} 不是 Git 仓库。</div>;
+  if (!project) return <div class="pane-empty">{_t("打开一段对话或选一个项目，这里显示它的改动。")}</div>;
+  if (status && !status.is_repo) return <div class="pane-empty">{project} {_t("不是 Git 仓库。")}</div>;
 
   const files = status?.files || [];
   const picked = files.filter((f) => chosen[f.path]).map((f) => f.path);
@@ -104,16 +105,16 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
       x: e.clientX,
       y: e.clientY,
       items: [
-        { label: '保存快照', hint: '不动分支', run: () => run(async () => `已保存快照 ${(await gitCheckpoint(project, `手动 ${new Date().toLocaleTimeString()}`, worktree)).commit || ''}`) },
+        { label: _t("保存快照"), hint: _t("不动分支"), run: () => run(async () => _tt`已保存快照 ${(await gitCheckpoint(project, _tt`手动 ${new Date().toLocaleTimeString()}`, worktree)).commit || ''}`) },
         ...(snapshots.length
           ? [
               SEP,
               ...snapshots.slice(0, 8).map((cp) => ({
-                label: `恢复到 ${cp.label || cp.commit}`,
+                label: _tt`恢复到 ${cp.label || cp.commit}`,
                 hint: new Date(cp.at * (cp.at < 1e12 ? 1000 : 1)).toLocaleString(),
                 run: () => {
-                  if (window.confirm(`把工作区文件恢复到快照“${cp.label || cp.commit}”？没有保存的改动会被覆盖。`))
-                    run(async () => (await gitCheckpointRestore(project, cp.ref, worktree), '已恢复'));
+                  if (window.confirm(_tt`把工作区文件恢复到快照“${cp.label || cp.commit}”？没有保存的改动会被覆盖。`))
+                    run(async () => (await gitCheckpointRestore(project, cp.ref, worktree), _t("已恢复")));
                 },
               })),
             ]
@@ -121,25 +122,25 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
         ...(worktree
           ? [
               SEP,
-              { label: '合并到项目目录', run: () => run(async () => `已合并：${(await gitWorktreeApply(project, worktree, false)).stat || '完成'}`) },
+              { label: _t("合并到项目目录"), run: () => run(async () => _tt`已合并：${(await gitWorktreeApply(project, worktree, false)).stat || _t("完成")}`) },
               {
-                label: '合并并删除独立工作区',
+                label: _t("合并并删除独立工作区"),
                 run: () =>
                   run(async () => {
                     await gitWorktreeApply(project, worktree, true);
                     setWorktree('');
-                    return '已合并并删除独立工作区';
+                    return _t("已合并并删除独立工作区");
                   }),
               },
               {
-                label: '丢弃独立工作区',
+                label: _t("丢弃独立工作区"),
                 danger: true,
                 run: () => {
-                  if (window.confirm(`丢弃独立工作区 ${worktree}？没有合并的改动会被删除。`))
+                  if (window.confirm(_tt`丢弃独立工作区 ${worktree}？没有合并的改动会被删除。`))
                     run(async () => {
                       await gitWorktreeRemove(project, worktree);
                       setWorktree('');
-                      return '已丢弃';
+                      return _t("已丢弃");
                     });
                 },
               },
@@ -158,8 +159,8 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
               value={worktree}
               onChange={setWorktree}
               options={[
-                { value: '', label: status?.branch || '项目目录', sub: '项目目录' },
-                ...worktrees.map((w) => ({ value: w.id, label: w.branch || w.id, sub: '独立工作区' })),
+                { value: '', label: status?.branch || _t("项目目录"), sub: _t("项目目录") },
+                ...worktrees.map((w) => ({ value: w.id, label: w.branch || w.id, sub: _t("独立工作区") })),
               ]}
             />
           ) : (
@@ -173,16 +174,15 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
             type="button"
             class="btn quiet small"
             disabled={busy}
-            title={`把 ${status.ahead} 个提交推送到远端`}
-            onClick={() => run(async () => (await gitPush(project, false, worktree), '已推送'), 'push')}
+            title={_tt`把 ${status.ahead} 个提交推送到远端`}
+            onClick={() => run(async () => (await gitPush(project, false, worktree), _t("已推送")), 'push')}
           >
-            推送
-          </button>
+            {_t("推送")}</button>
         )}
-        <button type="button" class="icon-btn" title="刷新" onClick={refresh} disabled={loading}>
+        <button type="button" class="icon-btn" title={_t("刷新")} onClick={refresh} disabled={loading}>
           ↻
         </button>
-        <button type="button" class="icon-btn" title="快照与工作区" onClick={(e) => moreMenu(e as unknown as MouseEvent)}>
+        <button type="button" class="icon-btn" title={_t("快照与工作区")} onClick={(e) => moreMenu(e as unknown as MouseEvent)}>
           ⋯
         </button>
       </div>
@@ -196,16 +196,15 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
               class="btn quiet small"
               onClick={() => onFixGitFailure(note.fixKind!, note.text)}
             >
-              让 AI 修复
-            </button>
+              {_t("让 AI 修复")}</button>
           )}
         </div>
       )}
 
       {!status && loading ? (
-        <div class="pane-empty">正在读取改动…</div>
+        <div class="pane-empty">{_t("正在读取改动…")}</div>
       ) : files.length === 0 ? (
-        <div class="pane-empty">没有未提交的改动。</div>
+        <div class="pane-empty">{_t("没有未提交的改动。")}</div>
       ) : (
         <>
           <div class="changes-sum">
@@ -217,7 +216,7 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
                   setChosen(Object.fromEntries(files.map((f) => [f.path, picked.length !== files.length])))
                 }
               />
-              <span>{files.length} 个文件</span>
+              <span>{files.length} {_t("个文件")}</span>
             </label>
             <span class="add">+{adds}</span>
             <span class="del">−{dels}</span>
@@ -231,7 +230,7 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
                     type="checkbox"
                     checked={!!chosen[f.path]}
                     onChange={() => setChosen((c) => ({ ...c, [f.path]: !c[f.path] }))}
-                    aria-label={`选中 ${f.path}`}
+                    aria-label={_tt`选中 ${f.path}`}
                   />
                   <button type="button" class="fc-main" onClick={() => onOpenDiff({ project, worktree, file: f })} title={f.path}>
                     <span class={`fc-st st-${f.status === '?' ? 'U' : f.status}`}>{f.status === '?' ? 'U' : f.status}</span>
@@ -254,20 +253,19 @@ export function ChangesPanel({ project, worktree: given, openFile, refreshNonce 
               run(async () => {
                 const res = await gitCommit(project, message.trim(), picked.length === files.length ? undefined : picked, worktree);
                 setMessage('');
-                return `已提交 ${res.commit || ''}`;
+                return _tt`已提交 ${res.commit || ''}`;
               }, 'commit');
             }}
           >
             <textarea
               rows={2}
-              placeholder="提交说明"
+              placeholder={_t("提交说明")}
               value={message}
               onInput={(e) => setMessage((e.target as HTMLTextAreaElement).value)}
             />
             <div class="commit-row">
               <button type="submit" class="btn primary small" disabled={busy || !message.trim() || !picked.length}>
-                提交 {picked.length} 个文件
-              </button>
+                {_t("提交")}{' '}{picked.length} {_t("个文件")}</button>
             </div>
           </form>
         </>

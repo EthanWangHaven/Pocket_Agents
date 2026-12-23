@@ -71,6 +71,7 @@ internal sealed class DesktopConsole : Form {
     readonly Action pickFolder;
     readonly Action openInstaller;
     readonly Action<string> onConnectionMode;
+    readonly Action<string> onPairingCommand;
     readonly Action<string> onSkinChanged;
     readonly Action<Rectangle, FormWindowState> saveBounds;
     readonly Label loadingLabel;
@@ -107,6 +108,7 @@ internal sealed class DesktopConsole : Form {
         Action onOpenInstaller,
         Action<string> onConnectionMode,
         Action<string> onSkin,
+        Action<string> onPairingCommand,
         Action<Rectangle, FormWindowState> onSaveBounds) {
         userDataDir = Path.Combine(dataDir, "webview2");
         openClassic = onOpenClassic ?? (() => { });
@@ -115,6 +117,7 @@ internal sealed class DesktopConsole : Form {
         pickFolder = onPickFolder ?? (() => { });
         openInstaller = onOpenInstaller ?? (() => { });
         this.onConnectionMode = onConnectionMode ?? (_ => { });
+        this.onPairingCommand = onPairingCommand ?? (_ => { });
         onSkinChanged = onSkin;
         saveBounds = onSaveBounds;
 
@@ -394,6 +397,12 @@ internal sealed class DesktopConsole : Form {
         try { await webView.ExecuteScriptAsync("window.RemoteAiConsoleRefresh && window.RemoteAiConsoleRefresh();"); } catch { }
     }
 
+    /// Sends the Phone connection state (a JSON object) to the console page.
+    internal void PostPairing(string payloadJson) {
+        if (!initialized || webView == null || webView.IsDisposed || webView.CoreWebView2 == null || String.IsNullOrEmpty(payloadJson)) return;
+        try { webView.CoreWebView2.PostWebMessageAsJson(payloadJson); } catch { }
+    }
+
     internal async void ShowToast(string text, bool bad = false) {
         if (background || !initialized || webView == null || webView.CoreWebView2 == null || IsDisposed || String.IsNullOrEmpty(text)) return;
         try {
@@ -529,6 +538,7 @@ internal sealed class DesktopConsole : Form {
                         BeginInvoke(new Action(() => PageReady(view)));
                     } else if (msg == "open-classic") BeginInvoke(new Action(openClassic));
                     else if (msg == "open-settings") BeginInvoke(new Action(openSettings));
+                    else if (msg.StartsWith("pairing:", StringComparison.Ordinal)) BeginInvoke(new Action(() => onPairingCommand(msg)));
                     else if (msg == "check-update") BeginInvoke(new Action(checkUpdate));
                     else if (msg == "pick-folder") BeginInvoke(new Action(pickFolder));
                     else if (msg == "open-installer") BeginInvoke(new Action(openInstaller));

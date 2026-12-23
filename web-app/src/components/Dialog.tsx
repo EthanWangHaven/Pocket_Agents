@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useModal } from '../runtime/useModal';
+import { _t } from '../runtime/i18n';
 
 interface Props {
   title: string;
@@ -18,7 +19,7 @@ export function Dialog({ title, wide, onClose, foot, children }: Props) {
       <div ref={panel} class={`dlg${wide ? ' wide' : ''}`} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}>
         <div class="dlg-head">
           <h2>{title}</h2>
-          <button type="button" class="icon-btn" onClick={onClose} aria-label="关闭">
+          <button type="button" class="icon-btn" onClick={onClose} aria-label={_t("关闭")}>
             ×
           </button>
         </div>

@@ -6,6 +6,7 @@ import { ThreadCache } from './threadCache';
 import type { Thread } from './threads';
 import type { ChatChunk, ChatMessageItem } from './types';
 import { consoleStreamStore } from './uiPrimitives';
+import { _t } from './i18n';
 
 const cache = new ThreadCache(16);
 
@@ -152,7 +153,7 @@ export function useConversation(t: Thread | null): Conversation {
           reducer.prepend(page.items, page.has_more);
           applyReply({});
         } catch (err: any) {
-          if (alive && request === historyRequest) setProblem(err?.message || '读取更早的记录失败，请重试');
+          if (alive && request === historyRequest) setProblem(err?.message || _t("读取更早的记录失败，请重试"));
         } finally {
           if (alive && request === historyRequest) {
             readingHistory = false;
@@ -242,7 +243,7 @@ export function useConversation(t: Thread | null): Conversation {
           if (reply?.unsupported) {
             stamp = '';
             cache.delete(source);
-            setProblem('这个工具的记录不能在这里阅读');
+            setProblem(_t("这个工具的记录不能在这里阅读"));
             setAsked(0);
             setMessages([]);
             return;
@@ -256,7 +257,7 @@ export function useConversation(t: Thread | null): Conversation {
           cache.upsert(source, { messages: next });
           setMessages(next);
         } catch (err: any) {
-          if (alive) setProblem(err?.message || '读不到这段对话');
+          if (alive) setProblem(err?.message || _t("读不到这段对话"));
         } finally {
           reading = false;
           if (alive) setLoading(false);

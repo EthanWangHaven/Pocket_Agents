@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { _t } from '../runtime/i18n';
 
 const heightCache = new Map<string, number>();
 
@@ -74,16 +75,16 @@ export function HtmlArtifactFrame({ html }: { html: string }) {
   return (
     <div class="html-render-box">
       <div class="html-render-bar">
-        <span>检测到 HTML 片段</span>
+        <span>{_t("检测到 HTML 片段")}</span>
         <button type="button" class="btn quiet small" onClick={() => setOpen((v) => !v)}>
-          {open ? '收起沙箱预览' : '沙箱预览 HTML'}
+          {open ? _t("收起沙箱预览") : _t("沙箱预览 HTML")}
         </button>
       </div>
       {open && (
         <iframe
           ref={iframeRef}
           class="html-render-frame"
-          title="HTML 沙箱预览"
+          title={_t("HTML 沙箱预览")}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           srcDoc={srcDoc}

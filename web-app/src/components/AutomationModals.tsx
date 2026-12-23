@@ -4,16 +4,17 @@ import type { Thread } from '../runtime/threads';
 import { toolBadgeStyle, toolLabel, toolMeta, type ChainEntry, type ScheduleEntry } from '../runtime/types';
 import { Dialog } from './Dialog';
 import { SelectPopover } from './SelectPopover';
+import { _t } from '../runtime/i18n';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WEEKDAYS: Array<[number, string]> = [
-  [1, '周一'],
-  [2, '周二'],
-  [3, '周三'],
-  [4, '周四'],
-  [5, '周五'],
-  [6, '周六'],
-  [7, '周日'],
+  [1, _t("周一")],
+  [2, _t("周二")],
+  [3, _t("周三")],
+  [4, _t("周四")],
+  [5, _t("周五")],
+  [6, _t("周六")],
+  [7, _t("周日")],
 ];
 
 /** Threads that support scheduled prompts and automated relay chains (Claude Code & Codex with UUID sessions). */
@@ -73,11 +74,11 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
     if (busy) return;
     const words = text.trim();
     if (!session) {
-      setProblem('请先选择要提问的对话');
+      setProblem(_t("请先选择要提问的对话"));
       return;
     }
     if (!words) {
-      setProblem('请输入到点自动发送的提问内容');
+      setProblem(_t("请输入到点自动发送的提问内容"));
       return;
     }
     const item: Record<string, unknown> = {
@@ -93,14 +94,14 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
     } else if (kind === 'every') {
       const m = Number.parseInt(minutes, 10);
       if (!Number.isFinite(m) || m < 5 || m > 10080) {
-        setProblem('间隔需在 5 分钟到 10080 分钟（7 天）之间');
+        setProblem(_t("间隔需在 5 分钟到 10080 分钟（7 天）之间"));
         return;
       }
       item.minutes = m;
     } else {
       const at = Date.parse(onceAt);
       if (!Number.isFinite(at) || at <= Date.now()) {
-        setProblem('请选择未来的执行时间');
+        setProblem(_t("请选择未来的执行时间"));
         return;
       }
       item.at = at;
@@ -112,44 +113,43 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
       await workAction('schedule_set', { item });
       onSaved();
     } catch (err: any) {
-      setProblem(err?.message || '保存定时任务失败');
+      setProblem(err?.message || _t("保存定时任务失败"));
       setBusy(false);
     }
   };
 
   return (
     <Dialog
-      title={editing ? '编辑定时任务' : '新建定时任务'}
+      title={editing ? _t("编辑定时任务") : _t("新建定时任务")}
       wide
       onClose={onClose}
       foot={
         <>
           <button type="button" class="btn quiet" onClick={onClose}>
-            取消
-          </button>
+            {_t("取消")}</button>
           <button type="button" class="btn primary" disabled={busy || candidates.length === 0} onClick={save}>
-            {busy ? '正在保存…' : '保存'}
+            {busy ? _t("正在保存…") : _t("保存")}
           </button>
         </>
       }
     >
       {candidates.length === 0 ? (
-        <div class="banner">暂无可定时的 Claude Code 或 Codex 对话，请先发起一段对话后再创建定时任务。</div>
+        <div class="banner">{_t("暂无可定时的 Claude Code 或 Codex 对话，请先发起一段对话后再创建定时任务。")}</div>
       ) : (
         <div class="auto-form">
           <div class="field">
-            <span>目标对话</span>
+            <span>{_t("目标对话")}</span>
             <SelectPopover value={session} options={options} onChange={setSession} />
           </div>
 
           <div class="field">
-            <span>触发频率</span>
+            <span>{_t("触发频率")}</span>
             <div class="seg">
               {(
                 [
-                  ['daily', '每天定时'],
-                  ['every', '固定间隔'],
-                  ['once', '单次执行'],
+                  ['daily', _t("每天定时")],
+                  ['every', _t("固定间隔")],
+                  ['once', _t("单次执行")],
                 ] as const
               ).map(([id, label]) => (
                 <button key={id} type="button" class={kind === id ? 'on' : ''} onClick={() => setKind(id)}>
@@ -162,12 +162,12 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
           {kind === 'daily' && (
             <>
               <label class="field">
-                <span>执行时间</span>
+                <span>{_t("执行时间")}</span>
                 <input type="time" value={time} onInput={(e) => setTime((e.target as HTMLInputElement).value)} />
               </label>
               {supportsDays && (
                 <div class="field">
-                  <span>重复星期（不选则每天执行）</span>
+                  <span>{_t("重复星期（不选则每天执行）")}</span>
                   <div class="day-chips">
                     {WEEKDAYS.map(([num, label]) => (
                       <button
@@ -187,7 +187,7 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
 
           {kind === 'every' && (
             <label class="field">
-              <span>间隔分钟数（5 – 10080）</span>
+              <span>{_t("间隔分钟数（5 – 10080）")}</span>
               <input
                 type="number"
                 min={5}
@@ -200,7 +200,7 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
 
           {kind === 'once' && (
             <label class="field">
-              <span>执行时间</span>
+              <span>{_t("执行时间")}</span>
               <input
                 type="datetime-local"
                 value={onceAt}
@@ -210,10 +210,10 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
           )}
 
           <label class="field">
-            <span>到点发送的内容</span>
+            <span>{_t("到点发送的内容")}</span>
             <textarea
               rows={4}
-              placeholder="例如：检查今天的新增改动并生成简明日报"
+              placeholder={_t("例如：检查今天的新增改动并生成简明日报")}
               value={text}
               onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
             />
@@ -221,7 +221,7 @@ export function ScheduleDialog({ threads, features, editing, onSaved, onClose }:
 
           <label class="check">
             <input type="checkbox" checked={on} onChange={() => setOn((v) => !v)} />
-            <span>保存后立即启用</span>
+            <span>{_t("保存后立即启用")}</span>
           </label>
 
           {problem && <div class="banner bad">{problem}</div>}
@@ -260,20 +260,20 @@ export function ChainDialog({ threads, editing, onSaved, onClose }: ChainDialogP
     if (busy) return;
     const words = text.trim();
     if (!from || !to) {
-      setProblem('请选择起点对话与接收对话');
+      setProblem(_t("请选择起点对话与接收对话"));
       return;
     }
     if (from === to) {
-      setProblem('不能接力给同一段对话');
+      setProblem(_t("不能接力给同一段对话"));
       return;
     }
     if (!words) {
-      setProblem('请输入交给下一段对话时的附带指令');
+      setProblem(_t("请输入交给下一段对话时的附带指令"));
       return;
     }
     const r = Number.parseInt(rounds, 10);
     if (!Number.isFinite(r) || r < 1 || r > 10) {
-      setProblem('最多触发次数需在 1 到 10 之间');
+      setProblem(_t("最多触发次数需在 1 到 10 之间"));
       return;
     }
     setBusy(true);
@@ -284,53 +284,52 @@ export function ChainDialog({ threads, editing, onSaved, onClose }: ChainDialogP
       });
       onSaved();
     } catch (err: any) {
-      setProblem(err?.message || '保存对话接力失败');
+      setProblem(err?.message || _t("保存对话接力失败"));
       setBusy(false);
     }
   };
 
   return (
     <Dialog
-      title={editing ? '编辑对话接力' : '新建对话接力'}
+      title={editing ? _t("编辑对话接力") : _t("新建对话接力")}
       wide
       onClose={onClose}
       foot={
         <>
           <button type="button" class="btn quiet" onClick={onClose}>
-            取消
-          </button>
+            {_t("取消")}</button>
           <button type="button" class="btn primary" disabled={busy || candidates.length < 2} onClick={save}>
-            {busy ? '正在保存…' : '保存'}
+            {busy ? _t("正在保存…") : _t("保存")}
           </button>
         </>
       }
     >
       {candidates.length < 2 ? (
-        <div class="banner">至少需要两段 Claude Code 或 Codex 对话才能建立接力规则。</div>
+        <div class="banner">{_t("至少需要两段 Claude Code 或 Codex 对话才能建立接力规则。")}</div>
       ) : (
         <div class="auto-form">
           <div class="field">
-            <span>当这段对话完成一轮后</span>
+            <span>{_t("当这段对话完成一轮后")}</span>
             <SelectPopover value={from} options={options} onChange={setFrom} />
           </div>
 
           <div class="field">
-            <span>自动把结果交给</span>
+            <span>{_t("自动把结果交给")}</span>
             <SelectPopover value={to} options={options} onChange={setTo} />
           </div>
 
           <label class="field">
-            <span>附带指令</span>
+            <span>{_t("附带指令")}</span>
             <textarea
               rows={4}
-              placeholder="例如：请审查上面的实现，指出边界条件或潜在缺陷"
+              placeholder={_t("例如：请审查上面的实现，指出边界条件或潜在缺陷")}
               value={text}
               onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
             />
           </label>
 
           <label class="field">
-            <span>最多自动触发轮数（1 – 10）</span>
+            <span>{_t("最多自动触发轮数（1 – 10）")}</span>
             <input
               type="number"
               min={1}

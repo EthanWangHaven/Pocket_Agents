@@ -16,6 +16,7 @@ import {
 } from '../runtime/threads';
 import { toolBadgeStyle, toolMeta, type DeviceInfo, type TeamCardEntry } from '../runtime/types';
 import { consoleWorkingGrace, useOrderHeldWhileEngaged } from '../runtime/uiPrimitives';
+import { _t, _tt } from '../runtime/i18n';
 
 function toAttentionState(t: Thread): AgentAttentionState {
   if (t.needs === 'confirm') return 'permission';
@@ -59,12 +60,11 @@ interface Props {
   onSeenAll: () => void;
   onSettings: () => void;
   onHome: () => void;
-  connectionModeLabel: string;
-  onOpenConnectionMode: () => void;
   onOpenBoard: () => void;
   onOpenTeams: () => void;
   onOpenAutomations: () => void;
   onPalette: () => void;
+  onToggleSide: () => void;
 }
 
 const HISTORY_SHOWN = 3;
@@ -174,9 +174,9 @@ export function Sidebar(p: Props) {
       <button
         type="button"
         class={`grp-check${allOn ? ' on' : partial ? ' partial' : ''}`}
-        aria-label={allOn ? `取消全选${label}` : `全选${label}（${items.length} 个）`}
+        aria-label={allOn ? _tt`取消全选${label}` : _tt`全选${label}（${items.length} 个）`}
         aria-pressed={allOn}
-        title={allOn ? `取消全选 ${label}` : `全选 ${label}（${items.length} 个）`}
+        title={allOn ? _tt`取消全选 ${label}` : _tt`全选 ${label}（${items.length} 个）`}
         onClick={(e) => {
           e.stopPropagation();
           toggleGroupPicked(items);
@@ -201,9 +201,9 @@ export function Sidebar(p: Props) {
     const statusWord = t.needs
       ? NEED_WORD[t.needs]
       : t.busy
-        ? '运行中'
+        ? _t("运行中")
         : t.runtime !== 'idle'
-          ? `已打开${place ? ` · ${place}` : ''}`
+          ? _tt`已打开${place ? ` · ${place}` : ''}`
           : '';
     const showSub =
       withPreview ||
@@ -248,14 +248,12 @@ export function Sidebar(p: Props) {
             <span class="th-top">
               <span class="th-title">{t.title}</span>
               {t.pinned && (
-                <span class="th-pin" title="已置顶" aria-label="已置顶">
-                  置顶
-                </span>
+                <span class="th-pin" title={_t("已置顶")} aria-label={_t("已置顶")}>
+                  {_t("置顶")}</span>
               )}
               {todayHit && (
-                <span class={`rec-tag is-${tier}`} title={exact ? `今日更新：${exact}` : '今日'}>
-                  今日
-                </span>
+                <span class={`rec-tag is-${tier}`} title={exact ? _tt`今日更新：${exact}` : _t("今日")}>
+                  {_t("今日")}</span>
               )}
               <span class={`th-time is-${tier}`} title={exact || undefined}>
                 {formatRelativeTime(t.at, now)}
@@ -266,13 +264,13 @@ export function Sidebar(p: Props) {
                 {t.needs ? (
                   <span class={`th-need need-${t.needs}`}>{NEED_WORD[t.needs]}</span>
                 ) : t.busy ? (
-                  <span class="th-state st-busy">运行中</span>
+                  <span class="th-state st-busy">{_t("运行中")}</span>
                 ) : t.runtime !== 'idle' ? (
-                  <span class="th-state st-open">{place || '已打开'}</span>
+                  <span class="th-state st-open">{place || _t("已打开")}</span>
                 ) : null}
                 {showProject && projLabel ? <span class="th-proj-tag">{projLabel}</span> : null}
                 <span class="th-preview">
-                  {t.preview || (!t.needs && t.runtime !== 'idle' && !t.busy ? '等待下一条消息' : '')}
+                  {t.preview || (!t.needs && t.runtime !== 'idle' && !t.busy ? _t("等待下一条消息") : '')}
                 </span>
               </span>
             ) : null}
@@ -282,8 +280,8 @@ export function Sidebar(p: Props) {
           <button
             type="button"
             class="th-end-btn"
-            title={t.busy || t.needs === 'confirm' ? '结束运行中的对话（记录会保留）' : '关闭已打开的对话（记录会保留）'}
-            aria-label={`结束对话：${t.title}`}
+            title={t.busy || t.needs === 'confirm' ? _t("结束运行中的对话（记录会保留）") : _t("关闭已打开的对话（记录会保留）")}
+            aria-label={_tt`结束对话：${t.title}`}
             onClick={(e) => {
               e.stopPropagation();
               p.onQuickEnd(t);
@@ -317,16 +315,16 @@ export function Sidebar(p: Props) {
           title={card.goal}
         >
           <span class={`th-dot st-${state}`} aria-hidden="true" />
-          <span class="tool-mark team-mark">协</span>
+          <span class="tool-mark team-mark">{_t("协")}</span>
           <span class="th-main">
             <span class="th-top">
-              <span class="th-title">{card.goal || '协作任务'}</span>
-              {todayHit && <span class={`rec-tag is-${tier}`}>今日</span>}
+              <span class="th-title">{card.goal || _t("协作任务")}</span>
+              {todayHit && <span class={`rec-tag is-${tier}`}>{_t("今日")}</span>}
               <span class={`th-time is-${tier}`}>{card.updated ? formatRelativeTime(card.updated, now) : ''}</span>
             </span>
             <span class="th-sub">
               <span class="th-preview">
-                {TEAM_MODE[card.mode] || '协作'} · {members.length} 位成员{card.confirm ? ' · 待确认' : ''}
+                {TEAM_MODE[card.mode] || _t("协作")} · {members.length} {_t("位成员")}{card.confirm ? _t(" · 待确认") : ''}
               </span>
             </span>
           </span>
@@ -357,7 +355,7 @@ export function Sidebar(p: Props) {
     const showAllHistory = !!more[g.name];
     const shownHistory = showAllHistory ? history : history.slice(0, Math.max(0, HISTORY_SHOWN - live.length));
     const hidden = history.length - shownHistory.length;
-    const projTitle = g.latestAt ? `${g.name} · 最近活跃：${formatRelativeTime(g.latestAt, now)}` : g.name;
+    const projTitle = g.latestAt ? _tt`${g.name} · 最近活跃：${formatRelativeTime(g.latestAt, now)}` : g.name;
     const projSelectable = g.threads;
 
     return (
@@ -379,39 +377,39 @@ export function Sidebar(p: Props) {
           >
             <span class={`fold${isFolded ? '' : ' open'}`} aria-hidden="true" />
             <span class="proj-name">{g.name}</span>
-            {g.pinned ? <span class="proj-pin" aria-label="已置顶">●</span> : null}
+            {g.pinned ? <span class="proj-pin" aria-label={_t("已置顶")}>●</span> : null}
             <span class="proj-badges">
               {todayInProj > 0 ? (
-                <span class="proj-today" title={`今日有 ${todayInProj} 段对话更新`}>
-                  今日 {todayInProj}
+                <span class="proj-today" title={_tt`今日有 ${todayInProj} 段对话更新`}>
+                  {_t("今日")}{' '}{todayInProj}
                 </span>
               ) : null}
               {g.urgent > 0 ? (
-                <span class="proj-count need" title={`${g.urgent} 项待处理`}>
+                <span class="proj-count need" title={_tt`${g.urgent} 项待处理`}>
                   {g.urgent}
                 </span>
               ) : g.busy > 0 ? (
-                <span class="proj-count busy" title={`${g.busy} 段正在运行`}>
+                <span class="proj-count busy" title={_tt`${g.busy} 段正在运行`}>
                   {g.busy}
                 </span>
               ) : g.done > 0 ? (
-                <span class="proj-count done" title={`${g.done} 段刚完成`}>
+                <span class="proj-count done" title={_tt`${g.done} 段刚完成`}>
                   {g.done}
                 </span>
               ) : g.open > 0 ? (
-                <span class="proj-count open" title={`${g.open} 段已打开`}>
+                <span class="proj-count open" title={_tt`${g.open} 段已打开`}>
                   {g.open}
                 </span>
               ) : null}
             </span>
           </button>
-          <button type="button" class="proj-act" title={`在 ${g.name} 中新建对话`} onClick={() => p.onNew(g.name)}>
+          <button type="button" class="proj-act" title={_tt`在 ${g.name} 中新建对话`} onClick={() => p.onNew(g.name)}>
             <Plus />
           </button>
           <button
             type="button"
             class="proj-act"
-            title="项目操作"
+            title={_t("项目操作")}
             onClick={(e) => p.onProjectMenu(g.name, e as unknown as MouseEvent)}
           >
             <Dots />
@@ -423,18 +421,15 @@ export function Sidebar(p: Props) {
             {rows(live.concat(shownHistory))}
             {hidden > 0 && (
               <button type="button" class="th-more" onClick={() => setMore((m) => ({ ...m, [g.name]: true }))}>
-                更早的 {hidden} 个对话
-              </button>
+                {_t("更早的")}{' '}{hidden} {_t("个对话")}</button>
             )}
             {more[g.name] && history.length > Math.max(0, HISTORY_SHOWN - live.length) && (
               <button type="button" class="th-more" onClick={() => setMore((m) => ({ ...m, [g.name]: false }))}>
-                收起
-              </button>
+                {_t("收起")}</button>
             )}
             {g.threads.length === 0 && g.teams.length === 0 && (
               <button type="button" class="th-more" onClick={() => p.onNew(g.name)}>
-                还没有对话，新建一个
-              </button>
+                {_t("还没有对话，新建一个")}</button>
             )}
           </div>
         )}
@@ -445,6 +440,40 @@ export function Sidebar(p: Props) {
   const showProjects = !found && p.groupMode === 'project';
   const renderedProjects = showProjects ? p.model.projects.map(group).filter(Boolean) : [];
   const filteredLoose = showProjects ? p.model.loose : [];
+  const looseByFolder: Array<[string, Thread[]]> = [];
+  {
+    const byFolder = new Map<string, Thread[]>();
+    for (const t of filteredLoose) {
+      const key = t.folder || '';
+      const list = byFolder.get(key);
+      if (list) list.push(t);
+      else byFolder.set(key, [t]);
+    }
+    for (const [folder, list] of byFolder) {
+      list.sort((a, b) => Number(b.runtime !== 'idle' || !!b.needs) - Number(a.runtime !== 'idle' || !!a.needs) || b.at - a.at);
+      looseByFolder.push([folder, list]);
+    }
+    looseByFolder.sort((a, b) => (b[1][0]?.at || 0) - (a[1][0]?.at || 0));
+  }
+  const looseGroup = (folder: string, items: Thread[]) => {
+    const key = 'folder:' + folder;
+    const folded = isProjectFolded(key);
+    const name = folder.split(/[\\/]/).filter(Boolean).pop() || _t("其它文件夹");
+    return (
+      <div key={key} class="proj loose-proj">
+        <div class="proj-head">
+          <button type="button" class="proj-toggle" aria-expanded={!folded} onClick={() => toggleFold(key)} title={folder}>
+            <span class={`fold${folded ? '' : ' open'}`} aria-hidden="true" />
+            <span class="proj-name">{name}</span>
+            <span class="proj-badges">
+              <span class="proj-count open" title={_tt`${items.length} 个对话`}>{items.length}</span>
+            </span>
+          </button>
+        </div>
+        {!folded && <div class="proj-body">{rows(items)}</div>}
+      </div>
+    );
+  };
   const allVisibleFolded = visibleProjectNames.length > 0 && visibleProjectNames.every((name) => isProjectFolded(name));
 
   const toggleAllVisibleProjects = () => {
@@ -534,13 +563,11 @@ export function Sidebar(p: Props) {
             {rows(shown, { withPreview: tone === 'need' || tone === 'busy' || tone === 'done', showProject: true })}
             {hidden > 0 && (
               <button type="button" class="th-more" onClick={() => setMoreStatusSaved(true)}>
-                更早的 {hidden} 个对话
-              </button>
+                {_t("更早的")}{' '}{hidden} {_t("个对话")}</button>
             )}
             {opts.limit && moreStatusSaved && items.length > opts.limit && (
               <button type="button" class="th-more" onClick={() => setMoreStatusSaved(false)}>
-                收起
-              </button>
+                {_t("收起")}</button>
             )}
           </div>
         )}
@@ -559,20 +586,24 @@ export function Sidebar(p: Props) {
     <aside class="sidebar" data-focus-region="sidebar" data-console-idle={query ? 'keep' : undefined}>
       <div class="side-top">
         <div class="side-brand-row">
-          <button type="button" class="brand" onClick={p.onHome} title="返回总览 (Ctrl+0)">
-            <img class="brand-mark" src="../favicon.svg" alt="" />
-            <span class="brand-name">Pocket Agents</span>
+          <button type="button" class="brand" onClick={p.onHome} title={_t("返回总览 (Ctrl+0)")}>
+            <span class="brand-name brand-script">Pocket Agents</span>
           </button>
-          <button type="button" class="kbd-trigger" onClick={p.onPalette} title="快速跳转与命令 (Ctrl+K)">
-            <SearchIcon />
-            <kbd>Ctrl+K</kbd>
-          </button>
+          <span class="side-brand-tools">
+            <button type="button" class="kbd-trigger" onClick={p.onPalette} title={_t("快速跳转与命令 (Ctrl+K)")}>
+              <SearchIcon />
+              <kbd>Ctrl+K</kbd>
+            </button>
+            <button type="button" class="side-toggle-btn" onClick={p.onToggleSide} title={_t("折叠侧边栏")} aria-label={_t("折叠侧边栏")}>
+              <SideToggleIcon />
+            </button>
+          </span>
         </div>
 
         <div class="side-cta-row">
-          <button type="button" class="new-btn" onClick={() => p.onNew()} title="新建对话 (Ctrl+N)">
+          <button type="button" class="new-btn" onClick={() => p.onNew()} title={_t("新建对话 (Ctrl+N)")}>
             <Plus />
-            <span>新建对话</span>
+            <span>{_t("新建对话")}</span>
             <kbd class="btn-kbd">Ctrl+N</kbd>
           </button>
           {canTeam && (
@@ -580,29 +611,15 @@ export function Sidebar(p: Props) {
               type="button"
               class="side-sub-cta"
               onClick={() => p.onNewTeam()}
-              title="发起多 AI 协作（分工、写审、比稿）"
+              title={_t("发起多 AI 协作（分工、写审、比稿）")}
             >
               <TeamIcon />
-              <span>发起协作</span>
+              <span>{_t("发起协作")}</span>
             </button>
           )}
         </div>
 
-        <button
-          type="button"
-          class="side-connect-mode"
-          onClick={p.onOpenConnectionMode}
-          title="查看连接模式、网络位置和配置参考"
-        >
-          <span class="side-connect-icon" aria-hidden="true"><ModeIcon /></span>
-          <span class="side-connect-copy">
-            <strong>连接模式</strong>
-            <small>{p.connectionModeLabel || '公网隧道 / 自建中转'}</small>
-          </span>
-          <span class="side-connect-chev" aria-hidden="true">›</span>
-        </button>
-
-        <nav class="side-nav" aria-label="工作区导航">
+        <nav class="side-nav" aria-label={_t("工作区导航")}>
           <button
             type="button"
             class={`nav-item${p.activeNav === 'overview' ? ' on' : ''}`}
@@ -610,13 +627,13 @@ export function Sidebar(p: Props) {
             onClick={p.onHome}
           >
             <HomeIcon />
-            <span class="nav-label">对话总览</span>
+            <span class="nav-label">{_t("对话总览")}</span>
             {urgent.length > 0 ? (
-              <span class="nav-badge is-bad" title={`${urgent.length} 项待处理`}>
+              <span class="nav-badge is-bad" title={_tt`${urgent.length} 项待处理`}>
                 {urgent.length}
               </span>
             ) : doneThreads.length > 0 ? (
-              <span class="nav-badge is-good" title={`${doneThreads.length} 段刚完成`}>
+              <span class="nav-badge is-good" title={_tt`${doneThreads.length} 段刚完成`}>
                 {doneThreads.length}
               </span>
             ) : null}
@@ -627,16 +644,16 @@ export function Sidebar(p: Props) {
             class={`nav-item${p.activeNav === 'board' ? ' on' : ''}`}
             aria-current={p.activeNav === 'board' ? 'page' : undefined}
             onClick={p.onOpenBoard}
-            title="同屏查看多个进行中与已打开的对话，快速批准确认与追问"
+            title={_t("同屏查看多个进行中与已打开的对话，快速批准确认与追问")}
           >
             <BoardIcon />
-            <span class="nav-label">并行看板</span>
+            <span class="nav-label">{_t("并行看板")}</span>
             {runningTotal > 0 ? (
-              <span class="nav-badge is-busy" title={`${runningTotal} 段正在运行`}>
+              <span class="nav-badge is-busy" title={_tt`${runningTotal} 段正在运行`}>
                 {runningTotal}
               </span>
             ) : openTotal > 0 ? (
-              <span class="nav-badge" title={`${openTotal} 段已打开`}>
+              <span class="nav-badge" title={_tt`${openTotal} 段已打开`}>
                 {openTotal}
               </span>
             ) : null}
@@ -648,10 +665,10 @@ export function Sidebar(p: Props) {
               class={`nav-item${p.activeNav === 'teams' ? ' on' : ''}`}
               aria-current={p.activeNav === 'teams' ? 'page' : undefined}
               onClick={p.onOpenTeams}
-              title="查看和管理已有的多 AI 协作任务"
+              title={_t("查看和管理已有的多 AI 协作任务")}
             >
               <TeamIcon />
-              <span class="nav-label">多AI协作</span>
+              <span class="nav-label">{_t("多AI协作")}</span>
               {activeTeamCount > 0 ? (
                 <span class="nav-badge is-busy">{activeTeamCount}</span>
               ) : teamCards.length > 0 ? (
@@ -666,10 +683,10 @@ export function Sidebar(p: Props) {
               class={`nav-item${p.activeNav === 'automations' ? ' on' : ''}`}
               aria-current={p.activeNav === 'automations' ? 'page' : undefined}
               onClick={p.onOpenAutomations}
-              title="查看定时任务和对话接力"
+              title={_t("查看定时任务和对话接力")}
             >
               <ClockIcon />
-              <span class="nav-label">定时接力</span>
+              <span class="nav-label">{_t("定时接力")}</span>
               {p.autoCount > 0 ? <span class="nav-badge">{p.autoCount}</span> : null}
             </button>
           )}
@@ -682,8 +699,8 @@ export function Sidebar(p: Props) {
             ref={searchBox}
             type="search"
             class="side-search"
-            aria-label="搜索对话、项目、工具或消息"
-            placeholder="搜索对话、项目或消息"
+            aria-label={_t("搜索对话、项目、工具或消息")}
+            placeholder={_t("搜索对话、项目或消息")}
             value={query}
             onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => {
@@ -703,7 +720,7 @@ export function Sidebar(p: Props) {
             }}
           />
           {query && (
-            <button type="button" class="search-clear" aria-label="清除搜索" onClick={() => {
+            <button type="button" class="search-clear" aria-label={_t("清除搜索")} onClick={() => {
               setQuery('');
               searchBox.current?.focus();
             }}>
@@ -713,53 +730,51 @@ export function Sidebar(p: Props) {
         </div>
 
         {showLiveBar && (
-          <div class="side-live-bar" role="region" aria-label="运行对话快捷管理">
+          <div class="side-live-bar" role="region" aria-label={_t("运行对话快捷管理")}>
             <span
               class="side-live-summary"
-              title={`当前共有 ${allEndable.length} 个可关闭的运行/已打开对话（空闲 ${allEndable.filter(isIdleEndable).length} 个）`}
+              title={_tt`当前共有 ${allEndable.length} 个可关闭的运行/已打开对话（空闲 ${allEndable.filter(isIdleEndable).length} 个）`}
             >
               <span class={`side-live-dot${scopedActiveEndable.length > 0 ? ' is-busy' : ''}`} aria-hidden="true" />
-              {q ? `可关闭 ${scopedEndable.length}` : `运行对话 ${allEndable.length}`}
+              {q ? _tt`可关闭 ${scopedEndable.length}` : _tt`运行对话 ${allEndable.length}`}
             </span>
             <span class="side-live-acts">
               {scopedIdleEndable.length > 0 ? (
                 <button
                   type="button"
                   class="link-btn"
-                  onClick={() => p.onRequestBatchEnd(scopedIdleEndable, '关闭空闲对话')}
-                  title={`关闭当前列表中的 ${scopedIdleEndable.length} 个空闲已打开对话（记录会保留）`}
+                  onClick={() => p.onRequestBatchEnd(scopedIdleEndable, _t("关闭空闲对话"))}
+                  title={_tt`关闭当前列表中的 ${scopedIdleEndable.length} 个空闲已打开对话（记录会保留）`}
                 >
-                  关空闲 ({scopedIdleEndable.length})
+                  {_t("关空闲 (")}{scopedIdleEndable.length})
                 </button>
               ) : scopedEndable.length > 0 ? (
                 <button
                   type="button"
                   class="link-btn danger-link"
-                  onClick={() => p.onRequestBatchEnd(scopedEndable, '结束运行中的对话')}
-                  title={`结束当前列表中的 ${scopedEndable.length} 个运行对话（记录会保留）`}
+                  onClick={() => p.onRequestBatchEnd(scopedEndable, _t("结束运行中的对话"))}
+                  title={_tt`结束当前列表中的 ${scopedEndable.length} 个运行对话（记录会保留）`}
                 >
-                  全结束 ({scopedEndable.length})
+                  {_t("全结束 (")}{scopedEndable.length})
                 </button>
               ) : null}
               <button
                 type="button"
                 class="link-btn"
                 onClick={() => p.onSelectMode(true)}
-                title="进入多选模式，可按项目或逐条勾选后批量关闭"
+                title={_t("进入多选模式，可按项目或逐条勾选后批量关闭")}
               >
-                多选
-              </button>
+                {_t("多选")}</button>
             </span>
           </div>
         )}
 
         {pickingActive && (
-          <div class="side-batch" role="region" aria-label="侧栏多选操作">
+          <div class="side-batch" role="region" aria-label={_t("侧栏多选操作")}>
             <div class="side-batch-head">
-              <span>已选 {pickedList.length} 项</span>
+              <span>{_t("已选")}{' '}{pickedList.length} {_t("项")}</span>
               <button type="button" class="link-btn" onClick={exitSelectMode}>
-                完成
-              </button>
+                {_t("完成")}</button>
             </div>
             <div class="side-batch-picks">
               {scopedThreads.length > 0 && (
@@ -768,7 +783,7 @@ export function Sidebar(p: Props) {
                   class={`batch-pick-pill${allScopedPicked ? ' on' : ''}`}
                   onClick={() => toggleGroupPicked(scopedThreads)}
                 >
-                  {allScopedPicked ? '取消全选' : `全选 (${scopedThreads.length})`}
+                  {allScopedPicked ? _t("取消全选") : _tt`全选 (${scopedThreads.length})`}
                 </button>
               )}
               {scopedIdleEndable.length > 0 && (
@@ -776,9 +791,9 @@ export function Sidebar(p: Props) {
                   type="button"
                   class={`batch-pick-pill${allIdlePicked ? ' on' : ''}`}
                   onClick={() => toggleGroupPicked(scopedIdleEndable)}
-                  title="选择当前列表中所有空闲已打开、可安全关闭的对话"
+                  title={_t("选择当前列表中所有空闲已打开、可安全关闭的对话")}
                 >
-                  选空闲 ({scopedIdleEndable.length})
+                  {_t("选空闲 (")}{scopedIdleEndable.length})
                 </button>
               )}
               {scopedActiveEndable.length > 0 && (
@@ -786,9 +801,9 @@ export function Sidebar(p: Props) {
                   type="button"
                   class={`batch-pick-pill${allActivePicked ? ' on' : ''}`}
                   onClick={() => toggleGroupPicked(scopedActiveEndable)}
-                  title="选择当前列表中正在运行或待确认的对话"
+                  title={_t("选择当前列表中正在运行或待确认的对话")}
                 >
-                  选运行中 ({scopedActiveEndable.length})
+                  {_t("选运行中 (")}{scopedActiveEndable.length})
                 </button>
               )}
             </div>
@@ -799,7 +814,7 @@ export function Sidebar(p: Props) {
                 disabled={pickedEndable === 0}
                 onClick={() => p.onBatchAction('end', pickedList)}
               >
-                结束{pickedEndable > 0 ? ` (${pickedEndable})` : ''}
+                {_t("结束")}{pickedEndable > 0 ? ` (${pickedEndable})` : ''}
               </button>
               <button
                 type="button"
@@ -807,7 +822,7 @@ export function Sidebar(p: Props) {
                 disabled={pickedStoppable === 0}
                 onClick={() => p.onBatchAction('stop', pickedList)}
               >
-                停止{pickedStoppable > 0 ? ` (${pickedStoppable})` : ''}
+                {_t("停止")}{pickedStoppable > 0 ? ` (${pickedStoppable})` : ''}
               </button>
               <button
                 type="button"
@@ -815,15 +830,14 @@ export function Sidebar(p: Props) {
                 disabled={pickedList.length === 0}
                 onClick={() => p.onBatchAction('read', pickedList)}
               >
-                已读
-              </button>
+                {_t("已读")}</button>
               <button
                 type="button"
                 class="btn quiet small"
                 disabled={pickedArchivable === 0}
                 onClick={() => p.onBatchAction('archive', pickedList)}
               >
-                归档{pickedArchivable > 0 ? ` (${pickedArchivable})` : ''}
+                {_t("归档")}{pickedArchivable > 0 ? ` (${pickedArchivable})` : ''}
               </button>
             </div>
           </div>
@@ -846,96 +860,91 @@ export function Sidebar(p: Props) {
         >
             <section class="side-sec">
               <div class="side-label side-list-head">
-                <span>{p.groupMode === 'status' ? '对话分类' : '项目'}</span>
+                <span>{p.groupMode === 'status' ? _t("对话分类") : _t("项目")}</span>
                 <span class="side-head-acts">
-                  <span class="view-switch" role="group" aria-label="列表分组方式">
+                  <span class="view-switch" role="group" aria-label={_t("列表分组方式")}>
                     <button
                       type="button"
                       class={p.groupMode === 'project' ? 'on' : ''}
                       onClick={() => p.onGroupMode('project')}
-                      title="按项目文件夹分组"
+                      title={_t("按项目文件夹分组")}
                     >
-                      按项目
-                    </button>
+                      {_t("按项目")}</button>
                     <button
                       type="button"
                       class={p.groupMode === 'status' ? 'on' : ''}
                       onClick={() => p.onGroupMode('status')}
-                      title="按运行状态分组（待处理 / 运行中 / 已打开 / 历史）"
+                      title={_t("按运行状态分组（待处理 / 运行中 / 已打开 / 历史）")}
                     >
-                      按状态
-                    </button>
+                      {_t("按状态")}</button>
                   </span>
                   {!pickingActive && !showLiveBar && p.model.all.length > 0 && (
                     <button
                       type="button"
                       class="link-btn"
                       onClick={() => p.onSelectMode(true)}
-                      title="多选对话以批量关闭、停止或归档"
+                      title={_t("多选对话以批量关闭、停止或归档")}
                     >
-                      多选
-                    </button>
+                      {_t("多选")}</button>
                   )}
                   {p.groupMode === 'project' && visibleProjectNames.length >= 2 && (
                     <button
                       type="button"
                       class="link-btn"
                       onClick={toggleAllVisibleProjects}
-                      title={allVisibleFolded ? '展开全部项目' : '收起全部项目'}
+                      title={allVisibleFolded ? _t("展开全部项目") : _t("收起全部项目")}
                     >
-                      {allVisibleFolded ? '展开' : '收起'}
+                      {allVisibleFolded ? _t("展开") : _t("收起")}
                     </button>
                   )}
                   {p.groupMode === 'project' && (
-                    <button type="button" class="link-btn" onClick={p.onAddProject} title="添加项目文件夹">
-                      添加
-                    </button>
+                    <button type="button" class="link-btn" onClick={p.onAddProject} title={_t("添加项目文件夹")}>
+                      {_t("添加")}</button>
                   )}
                 </span>
               </div>
 
               {p.groupMode === 'status' ? (
                 statusBuckets.total === 0 ? (
-                  <div class="side-empty">还没有对话记录</div>
+                  <div class="side-empty">{_t("还没有对话记录")}</div>
                 ) : (
                   <div class="status-shelves">
-                    {statusShelf('attention', statusBuckets.urg.some((t) => t.needs === 'failed') ? '需要你处理' : '需要确认', statusBuckets.urg, 'need', {
+                    {statusShelf('attention', statusBuckets.urg.some((t) => t.needs === 'failed') ? _t("需要你处理") : _t("需要确认"), statusBuckets.urg, 'need', {
                       action: statusBuckets.urg.some((t) => t.needs === 'failed')
-                        ? { label: '全部已读', onClick: p.onSeenAll }
+                        ? { label: _t("全部已读"), onClick: p.onSeenAll }
                         : undefined,
                     })}
-                    {statusShelf('running', '运行中', statusBuckets.run, 'busy', {
+                    {statusShelf('running', _t("运行中"), statusBuckets.run, 'busy', {
                       action:
                         statusRunEndable.length > 0
                           ? {
-                              label: '全部结束',
+                              label: _t("全部结束"),
                               danger: true,
-                              onClick: () => p.onRequestBatchEnd(statusRunEndable, '结束运行中的对话'),
+                              onClick: () => p.onRequestBatchEnd(statusRunEndable, _t("结束运行中的对话")),
                             }
                           : undefined,
                     })}
-                    {statusShelf('done', '刚完成', statusBuckets.don, 'done', {
-                      action: { label: '全部已读', onClick: p.onSeenAll },
+                    {statusShelf('done', _t("刚完成"), statusBuckets.don, 'done', {
+                      action: { label: _t("全部已读"), onClick: p.onSeenAll },
                     })}
-                    {statusShelf('open', '已打开', statusBuckets.opn, 'open', {
+                    {statusShelf('open', _t("已打开"), statusBuckets.opn, 'open', {
                       action:
                         statusOpenEndable.length > 0
                           ? {
-                              label: '全部关闭',
-                              onClick: () => p.onRequestBatchEnd(statusOpenEndable, '关闭已打开的对话'),
+                              label: _t("全部关闭"),
+                              onClick: () => p.onRequestBatchEnd(statusOpenEndable, _t("关闭已打开的对话")),
                             }
                           : undefined,
                     })}
-                    {statusShelf('pinned', '已置顶', statusBuckets.pin, 'pin')}
-                    {statusShelf('saved', '最近记录', statusBuckets.sav, 'saved', { limit: STATUS_HISTORY_SHOWN })}
+                    {statusShelf('pinned', _t("已置顶"), statusBuckets.pin, 'pin')}
+                    {statusShelf('saved', _t("最近记录"), statusBuckets.sav, 'saved', { limit: STATUS_HISTORY_SHOWN })}
                   </div>
                 )
               ) : p.model.projects.length === 0 ? (
                 <button type="button" class="th-more" onClick={p.onAddProject}>
-                  添加第一个项目文件夹
-                </button>
+                  {_t("添加第一个项目文件夹")}</button>
               ) : renderedProjects.length === 0 && !filteredLoose.length ? (
-                <div class="side-empty">还没有对话记录</div>
+                <div class="side-empty">{_t("还没有对话记录")}</div>
               ) : (
                 renderedProjects
               )}
@@ -944,36 +953,36 @@ export function Sidebar(p: Props) {
             {p.groupMode === 'project' && filteredLoose.length > 0 && (
               <section class="side-sec">
                 <div class="side-label">
-                  <span>其它文件夹</span>
+                  <span>{_t("其它文件夹")}</span>
                 </div>
-                {rows(filteredLoose, { showProject: true })}
+                {looseByFolder.map(([folder, items]) => looseGroup(folder, items))}
               </section>
             )}
         </div>
       )}
 
       <div class="side-foot">
-        <button type="button" class="foot-btn" onClick={p.onSettings} title="外观、版本更新、连接与 AI 工具">
+        <button type="button" class="foot-btn" onClick={p.onSettings} title={_t("外观、版本更新、连接与 AI 工具")}>
           <Gear />
-          <span>设置</span>
-          {p.device?.newer ? <span class="rec-tag is-recent">新版</span> : null}
+          <span>{_t("设置")}</span>
+          {p.device?.newer ? <span class="rec-tag is-recent">{_t("新版")}</span> : null}
         </button>
         <button
           type="button"
           class={`conn conn-btn ${p.connected && p.device?.online ? 'on' : 'off'}`}
           onClick={p.onSettings}
-          title="查看连接线路与手机扫码配对"
+          title={_t("查看连接线路与手机扫码配对")}
         >
           <span class="conn-dot" />
-          {!p.connected ? '正在重连' : !p.device?.online ? '电脑离线' : p.device.enabled === false ? '远控已关闭' : p.route}
+          {!p.connected ? _t("正在重连") : !p.device?.online ? _t("电脑离线") : p.device.enabled === false ? _t("远控已关闭") : p.route}
         </button>
       </div>
     </aside>
   );
 }
 
-const NEED_WORD: Record<string, string> = { confirm: '等你确认', failed: '出错', done: '已完成' };
-const TEAM_MODE: Record<string, string> = { lead: '分工', review: '写审', race: '比稿', compare: '比稿', discuss: '讨论' };
+const NEED_WORD: Record<string, string> = { confirm: _t("等你确认"), failed: _t("出错"), done: _t("已完成") };
+const TEAM_MODE: Record<string, string> = { lead: _t("分工"), review: _t("写审"), race: _t("比稿"), compare: _t("比稿"), discuss: _t("讨论") };
 
 const FOLD_KEY = 'rcli-console-folded-v1';
 const STATUS_FOLD_KEY = 'rcli-console-status-folded-v1';
@@ -1014,6 +1023,12 @@ const Gear = () => (
       stroke-width="1.6"
       stroke-linecap="round"
     />
+  </svg>
+);
+export const SideToggleIcon = () => (
+  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+    <rect x="2.8" y="3.2" width="14.4" height="13.6" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" />
+    <path d="M7.8 3.6v12.8" stroke="currentColor" stroke-width="1.5" />
   </svg>
 );
 const SearchIcon = () => (

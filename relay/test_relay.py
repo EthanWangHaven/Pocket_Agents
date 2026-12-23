@@ -473,6 +473,26 @@ class TerminalRelayTests(unittest.TestCase):
         asked = self.relay.pull({"instance": self.info["instance"], "wait": 0})["operations"]
         self.assertEqual([(o["action"], o["tool"], o["dir"], o["draft"]) for o in asked], [("app_open", "claude", "demo", "草稿")])
 
+    def test_claude_desktop_resume_is_capability_gated_and_queued(self):
+        op = {"id": "c" * 32, "action": "app_resume", "tool": "claude", "session": "11111111-2222-3333-4444-555555555555", "dir": "demo", "folder": ""}
+        with self.assertRaises(RemoteError):
+            self.relay.command(op, now=1001)      # the feature is not advertised yet
+        self.info["features"] = ["claude-desktop-resume"]
+        self.relay.agent({"info": self.info}, now=1002)
+        self.assertEqual(self.relay.overview(now=1002)["device"]["features"], ["claude-desktop-resume"])
+        for change in ({"tool": "codex"}, {"session": "bad"}, {"dir": "missing"}, {"folder": "bad\0path"}, {"draft": "x"}):
+            with self.assertRaises(RemoteError):
+                self.relay.command(dict(op, **change), now=1002)
+        queued = self.relay.command(op, now=1003)
+        self.assertEqual(queued["terminal"], "")
+        asked = self.relay.pull({"instance": self.info["instance"], "wait": 0})["operations"]
+        self.assertEqual([(o["action"], o["tool"], o["session"]) for o in asked],
+                         [("app_resume", "claude", op["session"])])
+        receipt = {"status": "handed_off", "tool": "claude", "session": op["session"]}
+        self.relay.agent({"info": self.info, "acks": [{"id": op["id"], "result": receipt}]}, now=1004)
+        self.assertEqual(self.relay.command(op, now=1005)["result"], receipt)
+        self.assertEqual(len(self.relay._pending.queued), 0)
+
     def test_the_way_of_each_thing_and_the_reasons_are_passed_on(self):
         sid, other, quiet = "11111111-2222-3333-4444-555555555555", "66666666-7777-8888-9999-000000000000", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
         info = dict(self.info, features=["peek", "reach"])

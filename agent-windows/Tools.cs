@@ -14,8 +14,10 @@ public abstract class Tool {
     public static readonly Tool Claude = new ClaudeTool(), Codex = new CodexTool(), Agy = new AgyTool(),
         Gemini = new GeminiTool(), OpenCode = new OpenCodeTool(), Cursor = new CursorTool(),
         Qoder = new QoderTool(), Cline = new ClineTool(), Pi = new PiTool(),
-        Kiro = new KiroTool(), Copilot = new CopilotTool(), Dsh = new DshTool(), Shell = new ShellTool();
-    public static readonly Tool[] All = { Claude, Codex, Agy, Gemini, OpenCode, Cursor, Qoder, Cline, Pi, Kiro, Copilot, Dsh, Shell };
+        Kiro = new KiroTool(), Copilot = new CopilotTool(), Dsh = new DshTool(),
+        Qwen = new QwenTool(), Kimi = new KimiTool(), Minimax = new MinimaxTool(), Goose = new GooseTool(),
+        Kilo = new KiloTool(), Omp = new OmpTool(), Auggie = new AuggieTool(), CodeBuddy = new CodeBuddyTool(), Shell = new ShellTool();
+    public static readonly Tool[] All = { Claude, Codex, Agy, Gemini, OpenCode, Cursor, Qoder, Cline, Pi, Kiro, Copilot, Dsh, Qwen, Kimi, Minimax, Goose, Kilo, Omp, Auggie, CodeBuddy, Shell };
 
     /// The tool by its name, null for one that is not known.
     public static Tool Of(string name) { return All.FirstOrDefault(t => t.Name == name); }
@@ -235,6 +237,50 @@ sealed class DshTool : Tool {
     }
     public override string Arguments(string session, bool history, string mode, bool fork, bool noDaemon, bool fresh, string model = "", string effort = "") { return ""; }
     public override string Transcript(string session, string root) { return DshSessions.RecordPath(session); }
+}
+
+/// A CLI whose own program serves ACP for its conversations (Qwen Code, Kimi Code, MiniMax Code, goose, Kilo Code,
+/// Oh My Pi, Auggie, CodeBuddy): how its program is started lives in AcpSpecs; the class says only its names.
+abstract class AcpCliTool : ExternalCliTool {
+    public override bool Chats { get { return true; } }
+    public override bool ValidSession(string session) { var spec = AcpSpecs.Of(Name); return spec != null && spec.ValidSession(session); }
+    public override Chat CreateChat(string folder, Action<string> emit) { return AcpChat.ForTool(Name, folder, emit); }
+    // A screen terminal of one of these tools keeps the tool's own way of going on with a conversation.
+    public override string Arguments(string session, bool history, string mode, bool fork, bool noDaemon, bool fresh, string model = "", string effort = "") { return ""; }
+}
+sealed class QwenTool : AcpCliTool {
+    public override string Name { get { return "qwen"; } }
+    public override string Label { get { return "Qwen Code"; } }
+}
+sealed class KimiTool : AcpCliTool {
+    public override string Name { get { return "kimi"; } }
+    public override string Label { get { return "Kimi Code"; } }
+}
+sealed class MinimaxTool : AcpCliTool {
+    public override string Name { get { return "minimax"; } }
+    public override string Label { get { return "MiniMax Code"; } }
+    public override string[] Binaries { get { return new[] { "mcode" }; } }
+}
+sealed class GooseTool : AcpCliTool {
+    public override string Name { get { return "goose"; } }
+    public override string Label { get { return "Goose"; } }
+}
+sealed class KiloTool : AcpCliTool {
+    public override string Name { get { return "kilo"; } }
+    public override string Label { get { return "Kilo Code"; } }
+}
+sealed class OmpTool : AcpCliTool {
+    public override string Name { get { return "omp"; } }
+    public override string Label { get { return "Oh My Pi"; } }
+}
+sealed class AuggieTool : AcpCliTool {
+    public override string Name { get { return "auggie"; } }
+    public override string Label { get { return "Auggie"; } }
+}
+sealed class CodeBuddyTool : AcpCliTool {
+    public override string Name { get { return "codebuddy"; } }
+    public override string Label { get { return "CodeBuddy"; } }
+    public override string[] Binaries { get { return new[] { "codebuddy", "codebuddy-code", "cbc" }; } }
 }
 
 sealed class GeminiTool : ExternalCliTool {

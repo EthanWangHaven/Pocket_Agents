@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { _t } from '../runtime/i18n';
 
 export interface SelectOption {
   value: string;
@@ -21,7 +22,7 @@ interface Props {
  * Custom rounded popover selector replacing raw OS <select> dropdowns across the console.
  * Matches the mobile app's clean grouped list aesthetic with checkmark, soft surface and spring open.
  */
-export function SelectPopover({ value, options, placeholder = '请选择', compact = false, onChange, onOpen }: Props) {
+export function SelectPopover({ value, options, placeholder = _t("请选择"), compact = false, onChange, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const active = options.find((o) => o.value === value);

@@ -4,6 +4,7 @@ import { fetchTeamModels, opId, workAction } from '../runtime/api';
 import { isChatTool } from '../runtime/threads';
 import { TOOL_CATALOG, toolBadgeStyle, toolLabel, toolMeta, type DeviceInfo, type ToolModelOption } from '../runtime/types';
 import { SelectPopover } from './SelectPopover';
+import { _t, _tt } from '../runtime/i18n';
 
 interface Props {
   device: DeviceInfo | null;
@@ -117,7 +118,7 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
   const start = async () => {
     if (busy) return;
     if (!dir) {
-      setProblem('先选一个项目');
+      setProblem(_t("先选一个项目"));
       return;
     }
     setBusy(true);
@@ -125,17 +126,17 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
     try {
       if (together) {
         const goal = text.trim();
-        if (!goal) throw new Error('写下要几个 AI 一起完成什么');
+        if (!goal) throw new Error(_t("写下要几个 AI 一起完成什么"));
         const chosen =
           teamMode === 'review' ? [writer, reviewer] : teamMode === 'lead' ? [leader, ...members.filter((m) => m !== leader)] : racers;
-        if (teamMode === 'lead' && chosen.length < 2) throw new Error('至少选一个执行成员');
-        if (teamMode === 'compare' && chosen.length < 2) throw new Error('比稿至少选 2 个 AI');
+        if (teamMode === 'lead' && chosen.length < 2) throw new Error(_t("至少选一个执行成员"));
+        if (teamMode === 'compare' && chosen.length < 2) throw new Error(_t("比稿至少选 2 个 AI"));
         const item = { id: opId(), mode: teamMode, dir, goal, tools: chosen, rounds: teamMode === 'compare' ? 1 : 3 };
         const made = await workAction<{ team?: { id: string } }>('team_start', { item });
         onTeamStarted(made.team?.id || item.id);
         return;
       }
-      if (!tool) throw new Error('这台电脑上还没有可用的 AI 工具');
+      if (!tool) throw new Error(_t("这台电脑上还没有可用的 AI 工具"));
       const terminal = await act.begin({
         tool,
         dir,
@@ -147,19 +148,19 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
       });
       onStarted(terminal);
     } catch (err: any) {
-      setProblem(err?.message || '没有开始');
+      setProblem(err?.message || _t("没有开始"));
       setBusy(false);
     }
   };
 
   const projectOptions = [
     ...workspaces.map((w) => ({ value: w, label: w, sub: device?.projects?.find((p) => p.name === w)?.path })),
-    { value: ADD, label: '添加文件夹…' },
+    { value: ADD, label: _t("添加文件夹…") },
   ];
   const toolOptions = tools.map((t) => ({
     value: t,
     label: toolLabel(t),
-    sub: chatTools.includes(t) ? undefined : '在终端里运行',
+    sub: chatTools.includes(t) ? undefined : _t("在终端里运行"),
     badge: toolMeta(t).mono,
     badgeStyle: toolBadgeStyle(t),
   }));
@@ -172,19 +173,18 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
       <div class="new-inner">
         <div class="new-head-row">
           <button type="button" class="link-btn new-back" onClick={onCancel}>
-            ← 返回总览
-          </button>
+            {_t("← 返回总览")}</button>
         </div>
-        <h1 class="new-title">{together ? '发起多 AI 协作' : '新建对话'}</h1>
+        <h1 class="new-title">{together ? _t("发起多 AI 协作") : _t("新建对话")}</h1>
         <p class="new-sub">
           {together
-            ? '选一个项目并分配角色，多个 AI 会按约定分工、写审或比稿完成任务。'
-            : '选好项目和 AI 工具即可开始；进行中可随时切换模型、切到终端或手机接管。'}
+            ? _t("选一个项目并分配角色，多个 AI 会按约定分工、写审或比稿完成任务。")
+            : _t("选好项目和 AI 工具即可开始；进行中可随时切换模型、切到终端或手机接管。")}
         </p>
 
         <div class="new-line">
           <label class="new-field">
-            <span>项目</span>
+            <span>{_t("项目")}</span>
             {workspaces.length ? (
               <SelectPopover
                 value={dir}
@@ -193,8 +193,7 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
               />
             ) : (
               <button type="button" class="btn quiet" onClick={onAddProject}>
-                添加项目文件夹
-              </button>
+                {_t("添加项目文件夹")}</button>
             )}
           </label>
           {!together && (
@@ -205,14 +204,12 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
           )}
           {teams && (
             <div class="new-field">
-              <span>方式</span>
+              <span>{_t("方式")}</span>
               <div class="seg">
                 <button type="button" class={!together ? 'on' : ''} onClick={() => setTogether(false)}>
-                  一个 AI
-                </button>
+                  {_t("一个 AI")}</button>
                 <button type="button" class={together ? 'on' : ''} onClick={() => setTogether(true)}>
-                  多个 AI 协作
-                </button>
+                  {_t("多个 AI 协作")}</button>
               </div>
             </div>
           )}
@@ -224,9 +221,9 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
               <div class="seg">
                 {(
                   [
-                    ['lead', '分工', '领队拆分任务，成员各做一部分'],
-                    ['review', '写审', '一个写，一个审，轮流改到通过'],
-                    ['compare', '比稿', '几个 AI 各做一版，比较后选用'],
+                    ['lead', _t("分工"), _t("领队拆分任务，成员各做一部分")],
+                    ['review', _t("写审"), _t("一个写，一个审，轮流改到通过")],
+                    ['compare', _t("比稿"), _t("几个 AI 各做一版，比较后选用")],
                   ] as Array<[TeamMode, string, string]>
                 ).map(([id, label, hint]) => (
                   <button key={id} type="button" class={teamMode === id ? 'on' : ''} title={hint} onClick={() => setTeamMode(id)}>
@@ -236,17 +233,17 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
               </div>
               <span class="team-mode-hint">
                 {teamMode === 'lead'
-                  ? '领队拆分任务，成员各做一部分'
+                  ? _t("领队拆分任务，成员各做一部分")
                   : teamMode === 'review'
-                    ? '一个写，一个审，轮流改到通过'
-                    : '几个 AI 各做一版，比较后选用'}
+                    ? _t("一个写，一个审，轮流改到通过")
+                    : _t("几个 AI 各做一版，比较后选用")}
               </span>
             </div>
             {teamMode === 'lead' && (
               <div class="team-row">
-                <span class="team-k">领队</span>
+                <span class="team-k">{_t("领队")}</span>
                 <ToolChips tools={teamTools} on={[leader]} pick={(t) => setLeader(t)} />
-                <span class="team-k">成员</span>
+                <span class="team-k">{_t("成员")}</span>
                 <ToolChips
                   tools={teamTools.filter((t) => t !== leader)}
                   on={members}
@@ -256,15 +253,15 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
             )}
             {teamMode === 'review' && (
               <div class="team-row">
-                <span class="team-k">写</span>
+                <span class="team-k">{_t("写")}</span>
                 <ToolChips tools={teamTools} on={[writer]} pick={setWriter} />
-                <span class="team-k">审</span>
+                <span class="team-k">{_t("审")}</span>
                 <ToolChips tools={teamTools} on={[reviewer]} pick={setReviewer} />
               </div>
             )}
             {teamMode === 'compare' && (
               <div class="team-row">
-                <span class="team-k">参与</span>
+                <span class="team-k">{_t("参与")}</span>
                 <ToolChips tools={teamTools} on={racers} pick={(t) => toggleIn(racers, t, setRacers, 3)} />
               </div>
             )}
@@ -282,7 +279,7 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
             <textarea
               ref={box}
               value={text}
-              placeholder={together ? '要一起完成什么' : `要 ${toolLabel(tool)} 做什么（可以先不写，直接开始）`}
+              placeholder={together ? _t("要一起完成什么") : _tt`要 ${toolLabel(tool)} 做什么（可以先不写，直接开始）`}
               onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -292,18 +289,18 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
               }}
             />
           ) : (
-            <div class="new-screen-note">{toolLabel(tool)} 没有对话方式，会在它自己的终端界面里开始。</div>
+            <div class="new-screen-note">{toolLabel(tool)} {_t("没有对话方式，会在它自己的终端界面里开始。")}</div>
           )}
 
           {!together && (
             <div class="new-opts">
               {params && (
-                <div class="seg small" title="它能改动多少">
+                <div class="seg small" title={_t("它能改动多少")}>
                   {(
                     [
-                      ['full', '完整权限'],
-                      ['edit', '自动改文件'],
-                      ['read', '只读'],
+                      ['full', _t("完整权限")],
+                      ['edit', _t("自动改文件")],
+                      ['read', _t("只读")],
                     ] as const
                   ).map(([id, label]) => (
                     <button key={id} type="button" class={mode === id ? 'on' : ''} onClick={() => setMode(id)}>
@@ -317,7 +314,7 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
                   compact
                   value={model}
                   options={[
-                    { value: '', label: defaultModel ? `默认模型 · ${defaultModel.label || defaultModel.id}` : '默认模型' },
+                    { value: '', label: defaultModel ? _tt`默认模型 · ${defaultModel.label || defaultModel.id}` : _t("默认模型") },
                     ...models.map((m) => ({ value: m.id, label: m.label || m.id })),
                   ]}
                   onOpen={() => refreshModels(true)}
@@ -328,21 +325,21 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
                 <SelectPopover
                   compact
                   value={effort}
-                  options={[{ value: '', label: '默认思考深度' }, ...efforts.map((e) => ({ value: e, label: `思考 ${e}` }))]}
+                  options={[{ value: '', label: _t("默认思考深度") }, ...efforts.map((e) => ({ value: e, label: _tt`思考 ${e}` }))]}
                   onChange={setEffort}
                 />
               )}
               {features.includes('worktree') && (
-                <label class="check" title="在独立的 Git 工作区里改动，不影响项目目录，做完再合并">
+                <label class="check" title={_t("在独立的 Git 工作区里改动，不影响项目目录，做完再合并")}>
                   <input type="checkbox" checked={worktree} onChange={() => setWorktree((v) => !v)} />
-                  <span>独立工作区</span>
+                  <span>{_t("独立工作区")}</span>
                 </label>
               )}
               {worktree && (
                 <input
                   class="new-branch"
                   type="text"
-                  placeholder="分支名（可不填）"
+                  placeholder={_t("分支名（可不填）")}
                   value={branch}
                   onInput={(e) => setBranch((e.target as HTMLInputElement).value)}
                 />
@@ -353,13 +350,12 @@ export function NewThread({ device, dir: initialDir, initialTogether = false, on
           {problem && <div class="banner bad">{problem}</div>}
 
           <div class="new-foot">
-            <span class="muted small">{asChat || together ? 'Ctrl+Enter 开始' : ''}</span>
+            <span class="muted small">{asChat || together ? _t("Ctrl+Enter 开始") : ''}</span>
             <span class="grow" />
             <button type="button" class="btn quiet" onClick={onCancel}>
-              取消
-            </button>
+              {_t("取消")}</button>
             <button type="submit" class="btn primary" disabled={busy || !dir || (!together && !tool)}>
-              {busy ? '正在开始…' : '开始'}
+              {busy ? _t("正在开始…") : _t("开始")}
             </button>
           </div>
         </form>

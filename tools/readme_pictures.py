@@ -368,7 +368,7 @@ def shots(browser, played):
     """The phone's pages as they are: the first page, a conversation at work, and the sheet for a new task."""
     browser.open(played.origin + "/", "document.querySelectorAll('.card, .task, article').length > 3 || document.body.innerText.includes('部署到测试环境')", "the first page")
     browser.picture(OUT / "overview.png")
-    browser.open(played.origin + "/?project=web-shop", "!document.getElementById('project').hidden && document.querySelectorAll('#launch button').length === 2", "one project")
+    browser.open(played.origin + "/?project=web-shop", "!document.getElementById('project').hidden && document.querySelectorAll('#launch button').length >= 2", "one project")
     browser.picture(OUT / "project.png")
     browser.open(played.origin + "/?tab=together", "document.querySelectorAll('#chains .card, #schedules .card').length >= 4", "the tab of conversations working together")
     browser.picture(OUT / "together.png")

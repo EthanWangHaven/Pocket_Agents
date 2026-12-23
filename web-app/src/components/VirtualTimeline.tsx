@@ -9,6 +9,7 @@ import { consoleTypingGuard } from '../runtime/uiPrimitives';
 import { isEditing, modalOpen } from '../runtime/useModal';
 import { MarkdownView } from './MarkdownView';
 import { ThoughtBlock } from './ThoughtBlock';
+import { _t, _tt } from '../runtime/i18n';
 
 const VIRTUAL_THRESHOLD = 45;
 const OVERSCAN_PX = 720;
@@ -40,17 +41,17 @@ interface RowProps {
 }
 
 const TASK_STATES: Record<string, string> = {
-  running: '进行中',
-  waiting: '等回答',
-  completed: '已完成',
-  failed: '未完成',
-  cancelled: '已停止',
+  running: _t("进行中"),
+  waiting: _t("等回答"),
+  completed: _t("已完成"),
+  failed: _t("未完成"),
+  cancelled: _t("已停止"),
 };
 
 function tookOf(started?: number, ended?: number): string {
   if (!started || !ended) return '';
   const s = Math.max(0, Math.round((ended - started) / 1000));
-  return s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+  return s < 60 ? _tt`${s} 秒` : _tt`${Math.floor(s / 60)} 分 ${s % 60} 秒`;
 }
 
 /** On-demand streamed command output view subscribing to `CommandOutputHub` only while expanded. */
@@ -88,7 +89,7 @@ function ExpandedToolOutput({ threadKey, item }: { threadKey: string; item: Chat
   if (!shown) return null;
   return (
     <div class="tool-card-out-wrap">
-      {truncated && <div class="tool-card-trunc">输出较长，仅保留最新尾部内容</div>}
+      {truncated && <div class="tool-card-trunc">{_t("输出较长，仅保留最新尾部内容")}</div>}
       <pre class="tool-card-out">{shown}</pre>
     </div>
   );
@@ -137,7 +138,7 @@ const TimelineRow = memo(function TimelineRow({
           <span class="tool-step-icon" aria-hidden="true">
             {item.status === 'error' ? '!' : item.status === 'running' ? '…' : '✓'}
           </span>
-          <span class="tool-card-title">{item.title || '工具调用'}</span>
+          <span class="tool-card-title">{item.title || _t("工具调用")}</span>
           <span class="tool-card-summary">{item.text}</span>
           <span class="caret">{expanded ? '▾' : '▸'}</span>
         </button>
@@ -153,14 +154,14 @@ const TimelineRow = memo(function TimelineRow({
     content = (
       <div class={`ask-card security-surface${highRisk ? ' is-risk' : ''}`} data-security-surface="1">
         <div class="ask-head">
-          <div class="ask-title">{item.title || '等待确认'}</div>
-          {highRisk && <span class="ask-risk-badge">高风险命令</span>}
+          <div class="ask-title">{item.title || _t("等待确认")}</div>
+          {highRisk && <span class="ask-risk-badge">{_t("高风险命令")}</span>}
         </div>
         {highRisk && item.riskReason && <div class="ask-risk-note">{item.riskReason}</div>}
         {bodyText && <pre class="ask-body">{bodyText}</pre>}
         {hasMore && (
           <button type="button" class="link-btn ask-more-btn" onClick={() => onToggleTool(item.id, !expanded)}>
-            {expanded ? '收起完整内容' : '展开完整内容'}
+            {expanded ? _t("收起完整内容") : _t("展开完整内容")}
           </button>
         )}
         <div class="ask-actions">
@@ -172,7 +173,7 @@ const TimelineRow = memo(function TimelineRow({
                 type="button"
                 class={opt.id === 'deny' ? 'danger-btn compact' : 'primary-btn compact'}
                 data-kbd={kbd || undefined}
-                title={kbd ? `${opt.label}（快捷键 ${kbd}）` : opt.label}
+                title={kbd ? _tt`${opt.label}（快捷键 ${kbd}）` : opt.label}
                 onClick={() => onAnswer(item.askId || item.id, opt.id)}
               >
                 {opt.label}
@@ -188,13 +189,13 @@ const TimelineRow = memo(function TimelineRow({
     const took = tookOf(c.started, c.ended);
     const line =
       c.state === 'completed'
-        ? c.said || '已交回结果'
+        ? c.said || _t("已交回结果")
         : c.state === 'waiting'
-          ? `在等回答：${c.question || ''}`
+          ? _tt`在等回答：${c.question || ''}`
           : c.state === 'running'
             ? c.worktree
-              ? '在独立工作树里进行'
-              : '正在进行'
+              ? _t("在独立工作树里进行")
+              : _t("正在进行")
             : c.error || '';
     content = (
       <button type="button" class={`task-card state-${c.state}`} onClick={() => c.terminal && onOpenTask?.(c.terminal)}>
@@ -203,7 +204,7 @@ const TimelineRow = memo(function TimelineRow({
         </span>
         <span class="task-card-body">
           <b>
-            {m.label} · {c.title || '子任务'}
+            {m.label} · {c.title || _t("子任务")}
           </b>
           <span class="task-card-line">{line}</span>
         </span>
@@ -218,7 +219,7 @@ const TimelineRow = memo(function TimelineRow({
           <span class="tool-step-icon" aria-hidden="true">
             ↩
           </span>
-          <span class="tool-card-title">{item.text.startsWith('【子任务提问】') ? '子任务在等回答' : '子任务的结果已送回'}</span>
+          <span class="tool-card-title">{item.text.startsWith('【子任务提问】') ? _t("子任务在等回答") : _t("子任务的结果已送回")}</span>
           <span class="caret">{expanded ? '▾' : '▸'}</span>
         </button>
         {expanded && (
@@ -235,7 +236,7 @@ const TimelineRow = memo(function TimelineRow({
         <span class="tool-mark" style={toolBadgeStyle(item.tool || '')}>
           {sm.mono}
         </span>
-        <span>以下由 {item.text || sm.label} 继续</span>
+        <span>{_t("以下由")}{' '}{item.text || sm.label} {_t("继续")}</span>
       </div>
     );
   } else if (item.role === 'note' || item.role === 'error') {
@@ -607,7 +608,7 @@ export function VirtualTimeline({
     for (let i = messages.length - 1; i >= 0 && out.length < 40; i--) {
       const m = messages[i];
       if (m.role === 'user') {
-        out.push({ idx: i, kind: 'user', label: m.text.slice(0, 40) || '提问' });
+        out.push({ idx: i, kind: 'user', label: m.text.slice(0, 40) || _t("提问") });
       } else if (m.role === 'ask' || m.role === 'error') {
         out.push({ idx: i, kind: m.role, label: m.title || m.text.slice(0, 40) });
       }
@@ -680,29 +681,27 @@ export function VirtualTimeline({
         {hasOlderHistory && onLoadOlderHistory && (
           <div class="tl-history-gap">
             <button type="button" class="btn quiet small" disabled={loadingOlder} onClick={onLoadOlderHistory}>
-              {loadingOlder ? '正在加载更早记录…' : '加载更早的对话记录'}
+              {loadingOlder ? _t("正在加载更早记录…") : _t("加载更早的对话记录")}
             </button>
           </div>
         )}
         {loading && messages.length === 0 ? (
-          <div class="timeline-note">正在加载对话…</div>
+          <div class="timeline-note">{_t("正在加载对话…")}</div>
         ) : messages.length === 0 ? (
-          <div class="timeline-note">还没有消息，在下方输入开始对话。</div>
+          <div class="timeline-note">{_t("还没有消息，在下方输入开始对话。")}</div>
         ) : (
           <div class="tl-inner">{rows}</div>
         )}
 
         {sessionAsk && (
           <div class="ask-card security-surface" data-security-surface="1">
-            <div class="ask-title">电脑上的对话等待确认</div>
+            <div class="ask-title">{_t("电脑上的对话等待确认")}</div>
             <pre class="ask-body">{sessionAsk.text}</pre>
             <div class="ask-actions">
               <button type="button" class="primary-btn compact" onClick={() => onAnswer(sessionAsk.id, 'allow')}>
-                允许一次
-              </button>
+                {_t("允许一次")}</button>
               <button type="button" class="danger-btn compact" onClick={() => onAnswer(sessionAsk.id, 'deny')}>
-                拒绝
-              </button>
+                {_t("拒绝")}</button>
             </div>
           </div>
         )}
@@ -711,7 +710,7 @@ export function VirtualTimeline({
       {minimapTicks.length > 0 && (
         <nav
           class={`tl-minimap${draggingSelection || pinnedRange ? ' is-passthrough' : ''}`}
-          aria-label="对话导航刻度"
+          aria-label={_t("对话导航刻度")}
         >
           {minimapTicks.map((tick) => (
             <button
@@ -719,7 +718,7 @@ export function VirtualTimeline({
               type="button"
               class={`tl-tick is-${tick.kind}`}
               title={tick.label}
-              aria-label={`跳转到：${tick.label}`}
+              aria-label={_tt`跳转到：${tick.label}`}
               onClick={() => scrollToIndex(tick.idx)}
             />
           ))}
@@ -728,7 +727,7 @@ export function VirtualTimeline({
 
       {showJumpBottom && messages.length > 0 && (
         <button type="button" class="jump-bottom-pill" onClick={jumpToBottom}>
-          ↓ {unreadCount > 0 ? `${unreadCount} 条新消息` : '回到底部'}
+          ↓ {unreadCount > 0 ? _tt`${unreadCount} 条新消息` : _t("回到底部")}
         </button>
       )}
     </div>

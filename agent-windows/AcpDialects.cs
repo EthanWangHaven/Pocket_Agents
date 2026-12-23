@@ -677,6 +677,26 @@ public static class AcpSpecs {
         Dialect = new CopilotAcpDialect()
     };
 
+    // ---- the other ACP agents of the Agents Anywhere catalog: each program serves ACP by its own flags.
+    static AcpSpec Cli(string tool, string args, params string[] envDisable) {
+        var spec = new AcpSpec { Tool = tool, Args = args, ModelDiscovery = AcpModelDiscovery.InSession, KeepsEverySession = true,
+            ValidSession = s => SessionLocks.IsUuid(s) || SafeSessionRe.IsMatch(s ?? "") };
+        if (envDisable.Length > 0) {
+            spec.ExtraEnv = new Dictionary<string, string>();
+            foreach (string pair in envDisable) { int at = pair.IndexOf('='); if (at > 0) spec.ExtraEnv[pair.Substring(0, at)] = pair.Substring(at + 1); }
+        }
+        return spec;
+    }
+    public static readonly AcpSpec Qwen = Cli("qwen", "--acp");
+    public static readonly AcpSpec Kimi = Cli("kimi", "acp");
+    public static readonly AcpSpec Minimax = Cli("minimax", "acp");
+    public static readonly AcpSpec Goose = Cli("goose", "acp");
+    public static readonly AcpSpec Kilo = Cli("kilo", "acp");
+    public static readonly AcpSpec Omp = Cli("omp", "acp");
+    public static readonly AcpSpec Auggie = Cli("auggie", "--acp", "AUGMENT_DISABLE_AUTO_UPDATE=1");
+    /// CodeBuddy's ACP server is the companion program its CLI installs (`codebuddy-acp-server`), started with no flags.
+    public static readonly AcpSpec CodeBuddy = Cli("codebuddy", "");
+
     /// DeepSeek Harness (DSH NEXT) through the ACP bridge its plugin installs: the program, its arguments and its
     /// environment are the ones DSH wrote beside the bridge's launcher, read when first asked for.
     static readonly Lazy<AcpSpec> DshLazy = new Lazy<AcpSpec>(() => {
@@ -703,7 +723,15 @@ public static class AcpSpecs {
         { Cursor.Tool, Cursor },
         { Cline.Tool, Cline },
         { Kiro.Tool, Kiro },
-        { Copilot.Tool, Copilot }
+        { Copilot.Tool, Copilot },
+        { Qwen.Tool, Qwen },
+        { Kimi.Tool, Kimi },
+        { Minimax.Tool, Minimax },
+        { Goose.Tool, Goose },
+        { Kilo.Tool, Kilo },
+        { Omp.Tool, Omp },
+        { Auggie.Tool, Auggie },
+        { CodeBuddy.Tool, CodeBuddy }
     };
 
     public static AcpSpec Of(string tool) {

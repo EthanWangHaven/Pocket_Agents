@@ -1,3 +1,5 @@
+
+import { _t, _tt } from '../runtime/i18n';
 interface Props {
   text: string;
   streaming: boolean;
@@ -19,8 +21,8 @@ function summarizeThought(raw: string): { trimmed: string; lines: number; chars:
 
 function formatMeta(lines: number, chars: number): string {
   if (!chars) return '';
-  const charLabel = chars >= 1000 ? `${(chars / 1000).toFixed(1)}k 字` : `${chars} 字`;
-  return lines > 1 ? `${lines} 行 · ${charLabel}` : charLabel;
+  const charLabel = chars >= 1000 ? _tt`${(chars / 1000).toFixed(1)}k 字` : _tt`${chars} 字`;
+  return lines > 1 ? _tt`${lines} 行 · ${charLabel}` : charLabel;
 }
 
 /**
@@ -47,11 +49,11 @@ export function ThoughtBlock({ text, streaming, expanded, highlighted = false, o
           {isFull ? '▾' : '▸'}
         </span>
         <span class={`thought-label${streaming ? ' is-streaming' : ''}`}>
-          {streaming ? '正在思考…' : '思考过程'}
+          {streaming ? _t("正在思考…") : _t("思考过程")}
         </span>
         {isCollapsed && snippet && <span class="thought-snippet">{snippet}</span>}
         {meta && <span class="thought-meta">{meta}</span>}
-        <span class="thought-action">{isFull ? '收起' : '展开全部'}</span>
+        <span class="thought-action">{isFull ? _t("收起") : _t("展开全部")}</span>
       </button>
 
       {isLivePreview && trimmed && (
@@ -59,22 +61,19 @@ export function ThoughtBlock({ text, streaming, expanded, highlighted = false, o
           <div class="thought-body is-preview">{trimmed}</div>
           <div class="thought-live-bar">
             <button type="button" class="link-btn" onClick={() => onToggle(true)}>
-              展开全部
-            </button>
+              {_t("展开全部")}</button>
             <button type="button" class="link-btn muted-link" onClick={() => onToggle(false)}>
-              收起
-            </button>
+              {_t("收起")}</button>
           </div>
         </div>
       )}
 
       {isFull && (
         <>
-          <div class="thought-body is-full">{trimmed || '（暂无思考内容）'}</div>
+          <div class="thought-body is-full">{trimmed || _t("（暂无思考内容）")}</div>
           {needsFootToggle && (
             <button type="button" class="thought-foot" onClick={() => onToggle(false)}>
-              收起思考 ▴
-            </button>
+              {_t("收起思考 ▴")}</button>
           )}
         </>
       )}

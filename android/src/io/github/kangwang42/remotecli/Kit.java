@@ -134,6 +134,14 @@ final class Kit {
     int dp(float value) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, activity.getResources().getDisplayMetrics())); }
     /** Crisp 0.5dp hairline divider/stroke on high-DPI displays. */
     int hairline() { return Math.max(1, Math.round(activity.getResources().getDisplayMetrics().density * 0.5f)); }
+    /** The system navigation bar inset at the foot of the window, in pixels. */
+    int bottomInset() {
+        if (Build.VERSION.SDK_INT >= 23) {
+            android.view.WindowInsets insets = activity.getWindow().getDecorView().getRootWindowInsets();
+            if (insets != null) return insets.getSystemWindowInsetBottom();
+        }
+        return 0;
+    }
     /** Subtle surface rim derived from the active skin's ink, avoiding cold shadows on warm skins. */
     int rim() { return light(BG) ? tint(INK, 18) : tint(0xffffffff, 20); }
     /** Soft elevation for cards on light themes; flat layered contrast on dark themes. */

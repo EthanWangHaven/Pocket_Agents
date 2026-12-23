@@ -14,6 +14,7 @@ import {
   savePromptStash,
   stripUnsafeBidiAndZeroWidth,
 } from '../runtime/uiPrimitives';
+import { _t, _tt } from '../runtime/i18n';
 
 const projectFilesCache = new Map<string, string[]>();
 const LARGE_PASTE_BYTES = 32 * 1024;
@@ -238,7 +239,7 @@ export function Composer(p: Props) {
     savePromptStash(p.draftKey, trimmed);
     setStashed(trimmed);
     keep('');
-    setNote('已暂存当前草稿，随时可点上方恢复');
+    setNote(_t("已暂存当前草稿，随时可点上方恢复"));
   };
 
   const restoreStash = () => {
@@ -262,7 +263,7 @@ export function Composer(p: Props) {
     const chosen = files.slice(0, MAX_ATTACHMENTS - pictures.length);
     if (chosen.length === 0) return;
     setUploading(true);
-    setNote(files.length > chosen.length ? '最多添加 4 个附件' : '');
+    setNote(files.length > chosen.length ? _t("最多添加 4 个附件") : '');
     const projectBox = box.current;
     try {
       for (const file of chosen) {
@@ -271,7 +272,7 @@ export function Composer(p: Props) {
         setPictures((prev) => [...prev, path]);
       }
     } catch (err: any) {
-      setNote(err?.message || '附件上传失败');
+      setNote(err?.message || _t("附件上传失败"));
     } finally {
       setUploading(false);
     }
@@ -299,7 +300,7 @@ export function Composer(p: Props) {
         setCaret(submitted.length);
         setPictures(submittedPictures);
       }
-      setNote(err?.message || '没有发出');
+      setNote(err?.message || _t("没有发出"));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -311,7 +312,7 @@ export function Composer(p: Props) {
     try {
       await p.onStop();
     } catch (err: any) {
-      setNote(err?.message || '停止失败');
+      setNote(err?.message || _t("停止失败"));
     }
   };
 
@@ -335,7 +336,7 @@ export function Composer(p: Props) {
         setCaret(submitted.length);
         setPictures(submittedPictures);
       }
-      setNote(err?.message || '停止并发送失败');
+      setNote(err?.message || _t("停止并发送失败"));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -343,23 +344,23 @@ export function Composer(p: Props) {
   };
 
   const canSteerNow = Boolean(p.busy && p.canStop && p.onStopAndSend && hasDraft);
-  const shortHint = uploading ? '上传中…' : p.stopping ? '已请求停止' : p.steerMode
-    ? '直接并入当前执行' : p.queueMode ? '本轮结束后发送' : p.busy ? '可以继续补充' : '';
+  const shortHint = uploading ? _t("上传中…") : p.stopping ? _t("已请求停止") : p.steerMode
+    ? _t("直接并入当前执行") : p.queueMode ? _t("本轮结束后发送") : p.busy ? _t("可以继续补充") : '';
   const hintText = uploading
-    ? '正在上传附件…'
+    ? _t("正在上传附件…")
     : p.stopping
-      ? '已请求停止 · 现在发送将立即执行新指令'
+      ? _t("已请求停止 · 现在发送将立即执行新指令")
       : p.steerMode
         ? canSteerNow
-          ? 'Enter 直接插话 · Ctrl+Enter 停止并发送'
-          : 'Enter 直接发送（并入当前执行）'
+          ? _t("Enter 直接插话 · Ctrl+Enter 停止并发送")
+          : _t("Enter 直接发送（并入当前执行）")
         : canSteerNow
-          ? 'Enter 加入待发 · Ctrl+Enter 停止并发送'
+          ? _t("Enter 加入待发 · Ctrl+Enter 停止并发送")
           : p.queueMode
-            ? 'Enter 加入待发（本轮结束后合并一次发出）'
+            ? _t("Enter 加入待发（本轮结束后合并一次发出）")
             : p.busy
-              ? '可以继续补充'
-              : 'Enter 发送 · Shift+Enter 换行 · Ctrl+S 暂存';
+              ? _t("可以继续补充")
+              : _t("Enter 发送 · Shift+Enter 换行 · Ctrl+S 暂存");
 
   return (
     <form
@@ -373,10 +374,10 @@ export function Composer(p: Props) {
       {(note || p.disabled) && <div class={`composer-note${note && !note.startsWith('已暂存') && !note.startsWith('已自动') ? ' bad' : ''}`}>{note || p.disabled}</div>}
       {stashed && (
         <div class="composer-stash" role="status">
-          <span class="stash-label">已暂存草稿：{stashed.slice(0, 64)}{stashed.length > 64 ? '…' : ''}</span>
+          <span class="stash-label">{_t("已暂存草稿：")}{stashed.slice(0, 64)}{stashed.length > 64 ? '…' : ''}</span>
           <span class="stash-acts">
-            <button type="button" class="link-btn" onClick={restoreStash}>恢复</button>
-            <button type="button" class="link-btn" onClick={clearStash}>清除</button>
+            <button type="button" class="link-btn" onClick={restoreStash}>{_t("恢复")}</button>
+            <button type="button" class="link-btn" onClick={clearStash}>{_t("清除")}</button>
           </span>
         </div>
       )}
@@ -385,7 +386,7 @@ export function Composer(p: Props) {
           {pictures.map((path) => (
             <span key={path} class="pic-chip">
               {window.RemoteAttachmentNames.label(path.split('/').pop() || '') || path.split('/').pop()}
-              <button type="button" aria-label="移除" onClick={() => setPictures((prev) => prev.filter((x) => x !== path))}>
+              <button type="button" aria-label={_t("移除")} onClick={() => setPictures((prev) => prev.filter((x) => x !== path))}>
                 ×
               </button>
             </span>
@@ -394,10 +395,10 @@ export function Composer(p: Props) {
       )}
       <div class="composer-box">
         {autocomplete.mode !== 'none' && (
-          <div class="composer-ac" role="listbox" aria-label={autocomplete.mode === 'slash' ? '快捷命令' : '引用项目文件'}>
+          <div class="composer-ac" role="listbox" aria-label={autocomplete.mode === 'slash' ? _t("快捷命令") : _t("引用项目文件")}>
             <div class="composer-ac-head">
-              <span>{autocomplete.mode === 'slash' ? '命令' : '引用项目文件'}</span>
-              <span>↑↓ 选择 · Tab / Enter 插入 · Esc 关闭</span>
+              <span>{autocomplete.mode === 'slash' ? _t("命令") : _t("引用项目文件")}</span>
+              <span>{_t("↑↓ 选择 · Tab / Enter 插入 · Esc 关闭")}</span>
             </div>
             {autocomplete.items.map((item, idx) => (
               <button
@@ -495,7 +496,7 @@ export function Composer(p: Props) {
               e.preventDefault();
               const snippet = new File([rawText], `pasted-${Date.now()}.txt`, { type: 'text/plain' });
               addFiles([snippet]);
-              setNote(`已自动将 ${(byteLen / 1024).toFixed(0)} KB 粘贴内容转为文本附件`);
+              setNote(_tt`已自动将 ${(byteLen / 1024).toFixed(0)} KB 粘贴内容转为文本附件`);
               return;
             }
             const { clean, removed } = stripUnsafeBidiAndZeroWidth(rawText);
@@ -508,7 +509,7 @@ export function Composer(p: Props) {
               keep(next);
               const nextCaret = start + clean.length;
               setCaret(nextCaret);
-              setNote(`已自动过滤粘贴文本中的 ${removed} 个隐藏控制字符`);
+              setNote(_tt`已自动过滤粘贴文本中的 ${removed} 个隐藏控制字符`);
               window.setTimeout(() => el?.setSelectionRange(nextCaret, nextCaret), 10);
             }
           }}
@@ -532,7 +533,7 @@ export function Composer(p: Props) {
                 <button
                   type="button"
                   class="icon-btn"
-                  title={p.allowFiles ? '添加文件' : '添加图片（也可以直接粘贴）'}
+                  title={p.allowFiles ? _t("添加文件") : _t("添加图片（也可以直接粘贴）")}
                   disabled={sending || uploading || pictures.length >= MAX_ATTACHMENTS}
                   onClick={() => picker.current?.click()}
                 >
@@ -552,8 +553,8 @@ export function Composer(p: Props) {
             )}
             {!p.disabled && !uploading && !sending && (
               <div class="compose-actions">
-                {!text && <button type="button" aria-label="快捷命令" onClick={() => openSuggestions('/')}>/<span>命令</span></button>}
-                {p.project && <button type="button" aria-label="引用项目文件" onClick={() => openSuggestions('@')}>@<span>文件</span></button>}
+                {!text && <button type="button" aria-label={_t("快捷命令")} onClick={() => openSuggestions('/')}>/<span>{_t("命令")}</span></button>}
+                {p.project && <button type="button" aria-label={_t("引用项目文件")} onClick={() => openSuggestions('@')}>@<span>{_t("文件")}</span></button>}
               </div>
             )}
             <span class="composer-hint" title={hintText}>
@@ -568,29 +569,28 @@ export function Composer(p: Props) {
                 type="button"
                 class="btn stop-send"
                 disabled={sending || uploading || Boolean(p.disabled)}
-                title="先停止当前这一轮，然后立即发送并运行这条新指令"
+                title={_t("先停止当前这一轮，然后立即发送并运行这条新指令")}
                 onClick={stopAndSend}
               >
-                停止并发送
-              </button>
+                {_t("停止并发送")}</button>
             )}
             {p.busy && p.canStop && (
-              <button type="button" class="round-btn stop" title="停止" disabled={sending} onClick={stop}>
+              <button type="button" class="round-btn stop" title={_t("停止")} disabled={sending} onClick={stop}>
                 <span class="stop-mark" aria-hidden="true" />
-                <span class="vh">停止</span>
+                <span class="vh">{_t("停止")}</span>
               </button>
             )}
             {(!p.busy || !p.canStop || hasDraft) && (
               <button
                 type="submit"
                 class={`round-btn send${hasDraft ? ' ready' : ''}`}
-                title={p.queueMode ? '加入待发' : '发送'}
+                title={p.queueMode ? _t("加入待发") : _t("发送")}
                 disabled={sending || uploading || Boolean(p.disabled) || !hasDraft}
               >
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                   <path d="M12 19V5.5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                <span class="vh">{sending ? '发送中' : p.queueMode ? '加入待发' : '发送'}</span>
+                <span class="vh">{sending ? _t("发送中") : p.queueMode ? _t("加入待发") : _t("发送")}</span>
               </button>
             )}
           </div>

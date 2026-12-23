@@ -14,6 +14,7 @@ import {
   type TeamCardEntry,
 } from '../runtime/types';
 import { ChainDialog, ScheduleDialog, automatableThreads } from './AutomationModals';
+import { _t, _tt } from '../runtime/i18n';
 
 export type HomeView = 'all' | 'history' | 'attention' | 'running' | 'open' | 'today' | 'teams' | 'schedules' | 'chains';
 
@@ -42,59 +43,59 @@ interface Props {
 }
 
 const NEED_STATUS: Record<string, { label: string; cls: string }> = {
-  confirm: { label: '等你确认', cls: 'st-bad' },
-  failed: { label: '出错了', cls: 'st-bad' },
-  done: { label: '已完成', cls: 'st-good' },
+  confirm: { label: _t("等你确认"), cls: 'st-bad' },
+  failed: { label: _t("出错了"), cls: 'st-bad' },
+  done: { label: _t("已完成"), cls: 'st-good' },
 };
 
-const TEAM_MODE: Record<string, string> = { lead: '分工协作', review: '写审协作', compare: '多方比稿', discuss: '讨论' };
+const TEAM_MODE: Record<string, string> = { lead: _t("分工协作"), review: _t("写审协作"), compare: _t("多方比稿"), discuss: _t("讨论") };
 const TEAM_STATE: Record<string, { label: string; cls: string; pulse?: boolean }> = {
-  running: { label: '进行中', cls: 'st-busy', pulse: true },
-  choose: { label: '待选方案', cls: 'st-bad' },
-  paused: { label: '已暂停', cls: 'st-idle' },
-  done: { label: '已完成', cls: 'st-good' },
-  stopped: { label: '已停止', cls: 'st-idle' },
-  failed: { label: '出错', cls: 'st-bad' },
+  running: { label: _t("进行中"), cls: 'st-busy', pulse: true },
+  choose: { label: _t("待选方案"), cls: 'st-bad' },
+  paused: { label: _t("已暂停"), cls: 'st-idle' },
+  done: { label: _t("已完成"), cls: 'st-good' },
+  stopped: { label: _t("已停止"), cls: 'st-idle' },
+  failed: { label: _t("出错"), cls: 'st-bad' },
 };
 
-const DAY_NAMES: Record<number, string> = { 1: '周一', 2: '周二', 3: '周三', 4: '周四', 5: '周五', 6: '周六', 7: '周日' };
+const DAY_NAMES: Record<number, string> = { 1: _t("周一"), 2: _t("周二"), 3: _t("周三"), 4: _t("周四"), 5: _t("周五"), 6: _t("周六"), 7: _t("周日") };
 
 function threadStatus(t: Thread, isTodayHit: boolean): { label: string; cls: string; pulse?: boolean } {
   if (t.needs && NEED_STATUS[t.needs]) return NEED_STATUS[t.needs];
-  if (t.busy) return { label: '正在执行', cls: 'st-busy', pulse: true };
-  if (t.runtime !== 'idle') return { label: runtimeLabel(t) || '已打开', cls: 'st-open' };
-  if (isTodayHit) return { label: '今日活跃', cls: 'st-today' };
-  return { label: '已保存', cls: 'st-idle' };
+  if (t.busy) return { label: _t("正在执行"), cls: 'st-busy', pulse: true };
+  if (t.runtime !== 'idle') return { label: runtimeLabel(t) || _t("已打开"), cls: 'st-open' };
+  if (isTodayHit) return { label: _t("今日活跃"), cls: 'st-today' };
+  return { label: _t("已保存"), cls: 'st-idle' };
 }
 
 function formatScheduleRule(s: ScheduleEntry): string {
   if (s.kind === 'every') {
     const mins = s.minutes || 0;
-    if (mins >= 1440 && mins % 1440 === 0) return `每 ${mins / 1440} 天`;
-    if (mins >= 60 && mins % 60 === 0) return `每 ${mins / 60} 小时`;
-    return `每隔 ${mins} 分钟`;
+    if (mins >= 1440 && mins % 1440 === 0) return _tt`每 ${mins / 1440} 天`;
+    if (mins >= 60 && mins % 60 === 0) return _tt`每 ${mins / 60} 小时`;
+    return _tt`每隔 ${mins} 分钟`;
   }
   if (s.kind === 'daily') {
     const days = s.days || [];
-    let dayLabel = '每天';
-    if (days.length === 5 && days.join(',') === '1,2,3,4,5') dayLabel = '工作日';
-    else if (days.length === 2 && days.join(',') === '6,7') dayLabel = '周末';
+    let dayLabel = _t("每天");
+    if (days.length === 5 && days.join(',') === '1,2,3,4,5') dayLabel = _t("工作日");
+    else if (days.length === 2 && days.join(',') === '6,7') dayLabel = _t("周末");
     else if (days.length > 0 && days.length < 7) dayLabel = days.map((d) => DAY_NAMES[d] || String(d)).join('、');
     return `${dayLabel} ${s.time || ''}`.trim();
   }
-  return s.at ? `单次 · ${formatExactTime(s.at)}` : '单次执行';
+  return s.at ? _tt`单次 · ${formatExactTime(s.at)}` : _t("单次执行");
 }
 
 function formatNextDue(ms?: number, now = Date.now()): string {
-  if (!ms || ms <= 0) return '未排期';
+  if (!ms || ms <= 0) return _t("未排期");
   const diff = ms - now;
-  if (diff <= 0) return '即将执行';
+  if (diff <= 0) return _t("即将执行");
   const mins = Math.round(diff / 60000);
-  if (mins < 1) return '1 分钟内';
-  if (mins < 60) return `${mins} 分钟后`;
+  if (mins < 1) return _t("1 分钟内");
+  if (mins < 60) return _tt`${mins} 分钟后`;
   const hours = Math.floor(mins / 60);
   const rem = mins % 60;
-  if (hours < 24) return rem > 0 ? `${hours} 小时 ${rem} 分后` : `${hours} 小时后`;
+  if (hours < 24) return rem > 0 ? _tt`${hours} 小时 ${rem} 分后` : _tt`${hours} 小时后`;
   return formatExactTime(ms);
 }
 
@@ -226,31 +227,31 @@ export function Home({
     try {
       await workAction('schedule_set', { item });
       await loadAutomations();
-      onToast?.(nextOn ? '已启用定时任务' : '已暂停定时任务');
+      onToast?.(nextOn ? _t("已启用定时任务") : _t("已暂停定时任务"));
     } catch (err: any) {
-      onToast?.(err?.message || '更新定时任务失败', true);
+      onToast?.(err?.message || _t("更新定时任务失败"), true);
     }
   };
 
   const removeSchedule = async (s: ScheduleEntry) => {
-    if (!window.confirm('删除这个定时任务？')) return;
+    if (!window.confirm(_t("删除这个定时任务？"))) return;
     try {
       await workAction('schedule_remove', { schedule: s.id });
       await loadAutomations();
-      onToast?.('已删除定时任务');
+      onToast?.(_t("已删除定时任务"));
     } catch (err: any) {
-      onToast?.(err?.message || '删除定时任务失败', true);
+      onToast?.(err?.message || _t("删除定时任务失败"), true);
     }
   };
 
   const removeChain = async (c: ChainEntry) => {
-    if (!window.confirm('删除这条对话接力规则？')) return;
+    if (!window.confirm(_t("删除这条对话接力规则？"))) return;
     try {
       await workAction('chain_remove', { chain: c.id });
       await loadAutomations();
-      onToast?.('已删除对话接力');
+      onToast?.(_t("已删除对话接力"));
     } catch (err: any) {
-      onToast?.(err?.message || '删除对话接力失败', true);
+      onToast?.(err?.message || _t("删除对话接力失败"), true);
     }
   };
 
@@ -259,17 +260,17 @@ export function Home({
     const action = card.state === 'running' ? 'team_stop' : 'team_resume';
     try {
       await workAction(action, { team: card.id });
-      onToast?.(action === 'team_stop' ? '已暂停协作任务' : '已继续协作任务');
+      onToast?.(action === 'team_stop' ? _t("已暂停协作任务") : _t("已继续协作任务"));
       onChanged?.();
     } catch (err: any) {
-      onToast?.(err?.message || '操作失败', true);
+      onToast?.(err?.message || _t("操作失败"), true);
     }
   };
 
   const openSessionThread = (tool: string, session: string) => {
     const found = model.byKey.get(`${tool}:${session}`) || model.all.find((t) => t.session === session);
     if (found) onOpen(found);
-    else onToast?.('在当前列表中未找到该对话，可能已被归档', true);
+    else onToast?.(_t("在当前列表中未找到该对话，可能已被归档"), true);
   };
 
   const card = (t: Thread) => {
@@ -309,7 +310,7 @@ export function Home({
           <button
             type="button"
             class={`hc-check${isPicked ? ' on' : ''}`}
-            aria-label={isPicked ? '取消选择' : '选择对话'}
+            aria-label={isPicked ? _t("取消选择") : _t("选择对话")}
             aria-pressed={isPicked}
             onClick={(e) => {
               e.stopPropagation();
@@ -331,12 +332,12 @@ export function Home({
         </div>
 
         <p class={`hc-body${t.preview ? '' : ' is-empty'}`}>
-          {t.preview || (t.runtime === 'idle' ? `在 ${t.project || meta.short} 中继续这段对话` : `${meta.label} · ${place || '进行中'}`)}
+          {t.preview || (t.runtime === 'idle' ? _tt`在 ${t.project || meta.short} 中继续这段对话` : `${meta.label} · ${place || _t("进行中")}`)}
         </p>
 
         <div class="hc-foot">
           <span class="hc-where" title={t.folder || t.project}>
-            <span class="hc-proj">{t.project || t.folder.split(/[\\/]/).pop() || '未归项目'}</span>
+            <span class="hc-proj">{t.project || t.folder.split(/[\\/]/).pop() || _t("未归项目")}</span>
             {place && <span class="hc-sep">·</span>}
             {place && <span>{place}</span>}
             {t.branch && <span class="hc-branch">{t.branch}</span>}
@@ -379,7 +380,7 @@ export function Home({
         <button
           type="button"
           class={`hc-check${isPicked ? ' on' : ''}`}
-          aria-label={isPicked ? '取消选择' : '选择对话'}
+          aria-label={isPicked ? _t("取消选择") : _t("选择对话")}
           aria-pressed={isPicked}
           onClick={(e) => {
             e.stopPropagation();
@@ -405,7 +406,7 @@ export function Home({
 
   const teamCard = (c: TeamCardEntry) => {
     const st = c.confirm
-      ? { label: '等你确认', cls: 'st-bad', pulse: false }
+      ? { label: _t("等你确认"), cls: 'st-bad', pulse: false }
       : TEAM_STATE[c.state] || { label: c.state, cls: 'st-idle', pulse: false };
     const toolsList = c.tools && c.tools.length > 0 ? c.tools : (c.roster || []).map((r) => r.tool);
     return (
@@ -424,9 +425,9 @@ export function Home({
         }}
       >
         <div class="hc-head">
-          <span class="tool-mark team-mark hc-mark">协</span>
+          <span class="tool-mark team-mark hc-mark">{_t("协")}</span>
           <span class="hc-title" title={c.goal}>
-            {c.goal || '协作任务'}
+            {c.goal || _t("协作任务")}
           </span>
           <span class={`hc-status ${st.cls}${st.pulse ? ' is-pulse' : ''}`}>
             <span class="hc-dot" aria-hidden="true" />
@@ -435,12 +436,12 @@ export function Home({
         </div>
 
         <p class={`hc-body${c.note ? '' : ' is-empty'}`}>
-          {c.note || `${TEAM_MODE[c.mode] || '协作'}${c.rounds ? ` · 第 ${c.round || 1}/${c.rounds} 轮` : ''}`}
+          {c.note || `${TEAM_MODE[c.mode] || _t("协作")}${c.rounds ? _tt` · 第 ${c.round || 1}/${c.rounds} 轮` : ''}`}
         </p>
 
         <div class="hc-foot">
           <span class="hc-where">
-            <span class="hc-proj">{c.dir || '未指定项目'}</span>
+            <span class="hc-proj">{c.dir || _t("未指定项目")}</span>
             <span class="hc-sep">·</span>
             <span>{TEAM_MODE[c.mode] || c.mode}</span>
             {toolsList.length > 0 && (
@@ -461,7 +462,7 @@ export function Home({
                 disabled={!online}
                 onClick={(e) => toggleTeamRun(c, e as unknown as MouseEvent)}
               >
-                {c.state === 'running' ? '暂停' : '继续'}
+                {c.state === 'running' ? _t("暂停") : _t("继续")}
               </button>
             )}
             <span class="hc-time">{c.updated ? formatRelativeTime(c.updated, now) : ''}</span>
@@ -480,11 +481,11 @@ export function Home({
             {meta.mono}
           </span>
           <span class="hc-title" title={s.title || s.session}>
-            {s.title || `${toolLabel(s.tool)} 对话`}
+            {s.title || _tt`${toolLabel(s.tool)} 对话`}
           </span>
           <span class={`hc-status ${s.on ? 'st-open' : 'st-idle'}`}>
             <span class="hc-dot" aria-hidden="true" />
-            {!online ? '待同步' : s.on ? formatNextDue(s.next, now) : '已停用'}
+            {!online ? _t("待同步") : s.on ? formatNextDue(s.next, now) : _t("已停用")}
           </span>
         </div>
 
@@ -498,31 +499,28 @@ export function Home({
             {s.runs ? (
               <>
                 <span class="hc-sep">·</span>
-                <span>已执行 {s.runs} 次</span>
+                <span>{_t("已执行")}{' '}{s.runs} {_t("次")}</span>
               </>
             ) : null}
             {s.last ? (
               <>
                 <span class="hc-sep">·</span>
                 <span class={s.last.ok ? 'auto-ok' : 'auto-bad'}>
-                  {s.last.ok ? '上次成功' : s.last.note || '上次失败'}
+                  {s.last.ok ? _t("上次成功") : s.last.note || _t("上次失败")}
                 </span>
               </>
             ) : null}
           </span>
           <span class="auto-card-acts">
             <button type="button" class="link-btn" onClick={() => openSessionThread(s.tool, s.session)}>
-              打开对话
-            </button>
+              {_t("打开对话")}</button>
             <button type="button" class="link-btn" disabled={!online} onClick={() => toggleScheduleOn(s)}>
-              {s.on ? '停用' : '启用'}
+              {s.on ? _t("停用") : _t("启用")}
             </button>
             <button type="button" class="link-btn" disabled={!online} onClick={() => setScheduleModal({ open: true, editing: s })}>
-              编辑
-            </button>
+              {_t("编辑")}</button>
             <button type="button" class="link-btn danger-link" disabled={!online} onClick={() => removeSchedule(s)}>
-              删除
-            </button>
+              {_t("删除")}</button>
           </span>
         </div>
       </div>
@@ -538,11 +536,11 @@ export function Home({
             {toolMeta(c.from_tool).mono}
           </span>
           <span class="hc-title chain-flow" title={`${c.from_title || c.from} → ${c.to_title || c.to}`}>
-            {c.from_title || '起点对话'} <span class="chain-arrow">→</span> {c.to_title || '目标对话'}
+            {c.from_title || _t("起点对话")} <span class="chain-arrow">→</span> {c.to_title || _t("目标对话")}
           </span>
           <span class={`hc-status ${active ? 'st-open' : 'st-idle'}`}>
             <span class="hc-dot" aria-hidden="true" />
-            {active ? `剩 ${c.left}/${c.rounds} 轮` : '已完成'}
+            {active ? _tt`剩 ${c.left}/${c.rounds} 轮` : _t("已完成")}
           </span>
         </div>
 
@@ -558,28 +556,25 @@ export function Home({
             {c.runs ? (
               <>
                 <span class="hc-sep">·</span>
-                <span>已触发 {c.runs} 次</span>
+                <span>{_t("已触发")}{' '}{c.runs} {_t("次")}</span>
               </>
             ) : null}
             {c.last ? (
               <>
                 <span class="hc-sep">·</span>
                 <span class={c.last.ok ? 'auto-ok' : 'auto-bad'}>
-                  {c.last.ok ? '上次成功' : c.last.note || '上次失败'}
+                  {c.last.ok ? _t("上次成功") : c.last.note || _t("上次失败")}
                 </span>
               </>
             ) : null}
           </span>
           <span class="auto-card-acts">
             <button type="button" class="link-btn" onClick={() => openSessionThread(c.from_tool, c.from)}>
-              看起点
-            </button>
+              {_t("看起点")}</button>
             <button type="button" class="link-btn" disabled={!online} onClick={() => setChainModal({ open: true, editing: c })}>
-              编辑
-            </button>
+              {_t("编辑")}</button>
             <button type="button" class="link-btn danger-link" disabled={!online} onClick={() => removeChain(c)}>
-              删除
-            </button>
+              {_t("删除")}</button>
           </span>
         </div>
       </div>
@@ -589,22 +584,22 @@ export function Home({
   const tasks = view === 'teams' || view === 'schedules' || view === 'chains';
   const empty = online && !tasks && !autoLoading && !errors.length && !model.all.length && !teamCards.length && !schedules.length && !chains.length;
   const filters: { view: HomeView; label: string; count: number; tone: string }[] = [
-    { view: 'all', label: '总览', count: model.all.length, tone: '' },
-    { view: 'open', label: '已打开', count: openThreads.length, tone: 'open' },
-    { view: 'running', label: '运行中', count: running.length, tone: 'busy' },
-    { view: 'attention', label: '待处理', count: attention.length, tone: urgent.length ? 'bad' : 'done' },
-    { view: 'today', label: '今日活跃', count: todayAll.length, tone: 'accent' },
+    { view: 'all', label: _t("总览"), count: model.all.length, tone: '' },
+    { view: 'open', label: _t("已打开"), count: openThreads.length, tone: 'open' },
+    { view: 'running', label: _t("运行中"), count: running.length, tone: 'busy' },
+    { view: 'attention', label: _t("待处理"), count: attention.length, tone: urgent.length ? 'bad' : 'done' },
+    { view: 'today', label: _t("今日活跃"), count: todayAll.length, tone: 'accent' },
   ];
   const nextThread = urgent[0] || doneThreads[0] || running[0] || openThreads[0] || todayIdle[0] || earlier[0];
   const hasTeams = canTeam || teamCards.length > 0;
   const hasTasks = hasTeams || hasWork || hasChains;
   const nextSchedule = activeSchedules.reduce((next, s) => s.next && (!next || s.next < next) ? s.next : next, 0);
-  const status = (label: string, count: number) => !online ? '待同步' : errors.includes(label) ? '读取失败' : autoLoading && !count ? '读取中…' : count;
+  const status = (label: string, count: number) => !online ? _t("待同步") : errors.includes(label) ? _t("读取失败") : autoLoading && !count ? _t("读取中…") : count;
 
   const scheduleSection = hasWork ? (
               <section class="home-sec">
                 <div class="home-sec-head">
-                  <h2>定时提问任务</h2>
+                  <h2>{_t("定时提问任务")}</h2>
                   <span class="sec-count">{status('定时任务', schedules.length)}</span>
                   <button
                     type="button"
@@ -612,7 +607,7 @@ export function Home({
                     disabled={!online || autoLoading}
                     onClick={() => loadAutomations()}
                   >
-                    {autoLoading ? '刷新中…' : '刷新'}
+                    {autoLoading ? _t("刷新中…") : _t("刷新")}
                   </button>
                   <button
                     type="button"
@@ -620,22 +615,20 @@ export function Home({
                     disabled={!online || automatableCount === 0}
                     onClick={() => setScheduleModal({ open: true, editing: null })}
                   >
-                    新建定时
-                  </button>
+                    {_t("新建定时")}</button>
                 </div>
                 {schedules.length > 0 ? (
                   <PagedGrid key="schedules" className="auto-grid" items={schedules} render={scheduleCard} />
                 ) : !online || errors.includes('定时任务') || autoLoading ? null : (
                   <div class="home-empty-card">
-                    <span>还没有定时任务，可按天、按星期、固定间隔或单次定时向对话发消息。</span>
+                    <span>{_t("还没有定时任务，可按天、按星期、固定间隔或单次定时向对话发消息。")}</span>
                     <button
                       type="button"
                       class="link-btn"
                       disabled={automatableCount === 0}
                       onClick={() => setScheduleModal({ open: true, editing: null })}
                     >
-                      新建第一个定时任务
-                    </button>
+                      {_t("新建第一个定时任务")}</button>
                   </div>
                 )}
               </section>
@@ -643,7 +636,7 @@ export function Home({
   const chainSection = hasChains ? (
               <section class="home-sec">
                 <div class="home-sec-head">
-                  <h2>对话接力规则</h2>
+                  <h2>{_t("对话接力规则")}</h2>
                   <span class="sec-count">{status('对话接力', chains.length)}</span>
                   <button
                     type="button"
@@ -651,7 +644,7 @@ export function Home({
                     disabled={!online || autoLoading}
                     onClick={() => loadAutomations()}
                   >
-                    {autoLoading ? '刷新中…' : '刷新'}
+                    {autoLoading ? _t("刷新中…") : _t("刷新")}
                   </button>
                   <button
                     type="button"
@@ -659,28 +652,26 @@ export function Home({
                     disabled={!online || automatableCount < 2}
                     onClick={() => setChainModal({ open: true, editing: null })}
                   >
-                    新建接力
-                  </button>
+                    {_t("新建接力")}</button>
                 </div>
                 {chains.length > 0 ? (
                   <PagedGrid key="chains" className="auto-grid" items={chains} render={chainCard} />
                 ) : !online || errors.includes('对话接力') || autoLoading ? null : (
                   <div class="home-empty-card">
-                    <span>还没有对话接力，可设置某段对话完成一轮后自动把回复交给另一段对话继续处理。</span>
+                    <span>{_t("还没有对话接力，可设置某段对话完成一轮后自动把回复交给另一段对话继续处理。")}</span>
                     <button
                       type="button"
                       class="link-btn"
                       disabled={automatableCount < 2}
                       onClick={() => setChainModal({ open: true, editing: null })}
                     >
-                      新建第一条接力
-                    </button>
+                      {_t("新建第一条接力")}</button>
                   </div>
                 )}
               </section>
   ) : null;
 
-  if (!device) return <div class="boot" role="status">正在读取对话…</div>;
+  if (!device) return <div class="boot" role="status">{_t("正在读取对话…")}</div>;
 
   return (
     <main ref={home} class="home" data-console-idle={pickingActive ? 'keep' : undefined}>
@@ -688,36 +679,33 @@ export function Home({
         {empty ? (
           <div class="welcome">
             <img class="brand-mark big" src="../apple-touch-icon.png" alt="" />
-            <h1>欢迎使用 Pocket Agents</h1>
-            <p>在一个工作台里集中管理电脑上的 AI 编程对话、多 AI 协作与定时任务，手机扫码也能随时查看和接管。</p>
+            <h1>{_t("欢迎使用 Pocket Agents")}</h1>
+            <p>{_t("在一个工作台里集中管理电脑上的 AI 编程对话、多 AI 协作与定时任务，手机扫码也能随时查看和接管。")}</p>
             <div class="welcome-steps">
               <div class="welcome-step">
                 <span class="step-num">1</span>
-                <strong>添加项目文件夹</strong>
-                <span>选择你平时写代码的目录，左侧会自动归类它的全部对话与改动。</span>
+                <strong>{_t("添加项目文件夹")}</strong>
+                <span>{_t("选择你平时写代码的目录，左侧会自动归类它的全部对话与改动。")}</span>
               </div>
               <div class="welcome-step">
                 <span class="step-num">2</span>
-                <strong>发起对话或协作</strong>
-                <span>支持 Claude Code、Codex 等工具，可随时切换模型或让多个 AI 分工写审。</span>
+                <strong>{_t("发起对话或协作")}</strong>
+                <span>{_t("支持 Claude Code、Codex 等工具，可随时切换模型或让多个 AI 分工写审。")}</span>
               </div>
               <div class="welcome-step">
                 <span class="step-num">3</span>
-                <strong>手机端随时跟进</strong>
-                <span>离开电脑后在手机上查看进度、批准权限或直接补充下一句要求。</span>
+                <strong>{_t("手机端随时跟进")}</strong>
+                <span>{_t("离开电脑后在手机上查看进度、批准权限或直接补充下一句要求。")}</span>
               </div>
             </div>
             <div class="row-btns center">
               <button type="button" class="btn primary" onClick={() => onNew()} disabled={!(device?.workspaces || []).length}>
-                新建对话
-              </button>
+                {_t("新建对话")}</button>
               <button type="button" class="btn quiet" onClick={onAddProject}>
-                添加项目文件夹
-              </button>
+                {_t("添加项目文件夹")}</button>
               {onSettings && (
                 <button type="button" class="btn quiet" onClick={onSettings}>
-                  手机扫码连接
-                </button>
+                  {_t("手机扫码连接")}</button>
               )}
             </div>
           </div>
@@ -727,15 +715,15 @@ export function Home({
               <div class="home-head-text">
                 <h1>
                   {view === 'teams'
-                    ? '多 AI 协作'
+                    ? _t("多 AI 协作")
                     : view === 'schedules' || view === 'chains'
-                      ? '定时与接力'
-                      : '工作台'}
+                      ? _t("定时与接力")
+                      : _t("工作台")}
                 </h1>
                 <p class="home-sub">
-                  {model.projects.length} 个项目 ·{' '}
+                  {model.projects.length} {_t("个项目 ·")}{' '}
                   <button type="button" class="browse-all" onClick={() => onView('history')}>
-                    全部对话 ({model.all.length}) <span aria-hidden="true">›</span>
+                    {_t("全部对话 (")}{model.all.length}) <span aria-hidden="true">›</span>
                   </button>
                 </p>
               </div>
@@ -746,16 +734,16 @@ export function Home({
                     class={`btn quiet small${pickingActive ? ' is-on' : ''}`}
                     onClick={() => (pickingActive ? exitSelectMode() : setSelectMode(true))}
                   >
-                    {pickingActive ? '退出多选' : '多选'}
+                    {pickingActive ? _t("退出多选") : _t("多选")}
                   </button>
-                  <button type="button" class="btn quiet small" onClick={onAddProject}>添加项目</button>
-                  <button type="button" class="btn primary" onClick={() => onNew()}>新建对话</button>
+                  <button type="button" class="btn quiet small" onClick={onAddProject}>{_t("添加项目")}</button>
+                  <button type="button" class="btn primary" onClick={() => onNew()}>{_t("新建对话")}</button>
                 </div>
               )}
             </header>
 
             {!tasks && (
-              <div class="home-kpi-strip" role="group" aria-label="总览筛选">
+              <div class="home-kpi-strip" role="group" aria-label={_t("总览筛选")}>
                 {filters.map((item) => (
                   <button
                     key={item.view}
@@ -776,13 +764,12 @@ export function Home({
 
             {!online ? (
               <div class="home-offline" role="status">
-                {connected ? '电脑已离线' : '正在重新连接电脑'}，连接恢复后将自动更新对话和任务。
-              </div>
+                {connected ? _t("电脑已离线") : _t("正在重新连接电脑")}{_t("，连接恢复后将自动更新对话和任务。")}</div>
             ) : errors.length > 0 && (
               <div class="home-error" role="alert">
-                <span>{errors.join('、')}读取失败{(errors.includes('定时任务') && schedules.length) || (errors.includes('对话接力') && chains.length) ? '，显示上次读取的内容' : ''}</span>
+                <span>{errors.join('、')}{_t("读取失败")}{(errors.includes('定时任务') && schedules.length) || (errors.includes('对话接力') && chains.length) ? _t("，显示上次读取的内容") : ''}</span>
                 <button type="button" class="link-btn" disabled={autoLoading || !device.online} onClick={loadAutomations}>
-                  {autoLoading ? '正在重试…' : '重试'}
+                  {autoLoading ? _t("正在重试…") : _t("重试")}
                 </button>
               </div>
             )}
@@ -795,16 +782,16 @@ export function Home({
                   </svg>
                 </span>
                 <span class="resume-info">
-                  <span>{nextThread.needs === 'confirm' ? '等待你确认' : nextThread.needs === 'failed' ? '查看错误' : nextThread.needs === 'done' ? '查看回复' : nextThread.busy ? '查看进度' : '继续对话'} · {toolLabel(nextThread.tool)}{nextThread.project && ` / ${nextThread.project}`}</span>
+                  <span>{nextThread.needs === 'confirm' ? _t("等待你确认") : nextThread.needs === 'failed' ? _t("查看错误") : nextThread.needs === 'done' ? _t("查看回复") : nextThread.busy ? _t("查看进度") : _t("继续对话")} · {toolLabel(nextThread.tool)}{nextThread.project && ` / ${nextThread.project}`}</span>
                   <strong>{nextThread.title}</strong>
                 </span>
-                <span class="resume-go">打开 <span aria-hidden="true">→</span></span>
+                <span class="resume-go">{_t("打开")}{' '}<span aria-hidden="true">→</span></span>
               </button>
             )}
 
             {!tasks && pickingActive && (
-              <div class="home-batch-bar" role="region" aria-label="批量操作">
-                <span class="batch-count">已选 {pickedThreads.length} 个对话</span>
+              <div class="home-batch-bar" role="region" aria-label={_t("批量操作")}>
+                <span class="batch-count">{_t("已选")}{' '}{pickedThreads.length} {_t("个对话")}</span>
                 {visibleThreadsForBatch.length > 0 && (
                   <button
                     type="button"
@@ -815,7 +802,7 @@ export function Home({
                       else onPickMany(visibleThreadsForBatch.map((t) => t.key));
                     }}
                   >
-                    {visibleThreadsForBatch.every((t) => picked[t.key]) ? '取消全选' : `全选当前 (${visibleThreadsForBatch.length})`}
+                    {visibleThreadsForBatch.every((t) => picked[t.key]) ? _t("取消全选") : _tt`全选当前 (${visibleThreadsForBatch.length})`}
                   </button>
                 )}
                 <span class="grow" />
@@ -825,7 +812,7 @@ export function Home({
                   disabled={stoppableCount === 0}
                   onClick={() => onBatchAction('stop', pickedThreads)}
                 >
-                  停止{stoppableCount > 0 ? ` (${stoppableCount})` : ''}
+                  {_t("停止")}{stoppableCount > 0 ? ` (${stoppableCount})` : ''}
                 </button>
                 <button
                   type="button"
@@ -833,15 +820,14 @@ export function Home({
                   disabled={pickedThreads.length === 0}
                   onClick={() => onBatchAction('read', pickedThreads)}
                 >
-                  标为已读
-                </button>
+                  {_t("标为已读")}</button>
                 <button
                   type="button"
                   class="btn quiet small"
                   disabled={archivableCount === 0}
                   onClick={() => onBatchAction('archive', pickedThreads)}
                 >
-                  归档{archivableCount > 0 ? ` (${archivableCount})` : ''}
+                  {_t("归档")}{archivableCount > 0 ? ` (${archivableCount})` : ''}
                 </button>
                 <button
                   type="button"
@@ -849,34 +835,31 @@ export function Home({
                   disabled={endableCount === 0}
                   onClick={() => onBatchAction('end', pickedThreads)}
                 >
-                  结束{endableCount > 0 ? ` (${endableCount})` : ''}
+                  {_t("结束")}{endableCount > 0 ? ` (${endableCount})` : ''}
                 </button>
                 <button type="button" class="link-btn" onClick={exitSelectMode}>
-                  完成
-                </button>
+                  {_t("完成")}</button>
               </div>
             )}
 
             {view === 'teams' ? (
               <section class="home-sec">
                 <div class="home-sec-head">
-                  <h2>多 AI 协作任务</h2>
+                  <h2>{_t("多 AI 协作任务")}</h2>
                   <span class="sec-count">{teamCards.length}</span>
                   {canTeam && (
                     <button type="button" class="btn primary small sec-act" disabled={!online} onClick={() => onNewTeam()}>
-                      发起协作
-                    </button>
+                      {_t("发起协作")}</button>
                   )}
                 </div>
                 {teamCards.length > 0 ? (
                   <PagedGrid key="teamCards" className="auto-grid" items={teamCards} render={teamCard} />
                 ) : (
                   <div class="home-empty-card">
-                    <span>还没有多 AI 协作任务，可让多个工具分工、写审或比稿完成同一目标。</span>
+                    <span>{_t("还没有多 AI 协作任务，可让多个工具分工、写审或比稿完成同一目标。")}</span>
                     {canTeam && (
                       <button type="button" class="link-btn" disabled={!online} onClick={() => onNewTeam()}>
-                        立即发起协作
-                      </button>
+                        {_t("立即发起协作")}</button>
                     )}
                   </div>
                 )}
@@ -889,39 +872,37 @@ export function Home({
             ) : view === 'attention' ? (
               <section class="home-sec">
                 <div class="home-sec-head">
-                  <h2>需要你处理</h2>
+                  <h2>{_t("需要你处理")}</h2>
                   <span class="sec-count">{attention.length}</span>
                   {onSeenAll && attention.some((t) => t.needs === 'done' || t.needs === 'failed') && (
                     <button type="button" class="link-btn sec-act" onClick={onSeenAll}>
-                      全部已读
-                    </button>
+                      {_t("全部已读")}</button>
                   )}
                 </div>
                 {attention.length ? (
                   <PagedGrid key="attention" items={attention} render={card} />
                 ) : (
-                  <div class="home-empty-card">当前没有等待确认或未读的对话。</div>
+                  <div class="home-empty-card">{_t("当前没有等待确认或未读的对话。")}</div>
                 )}
               </section>
             ) : view === 'running' ? (
               <section class="home-sec">
                 <div class="home-sec-head">
-                  <h2>正在运行</h2>
+                  <h2>{_t("正在运行")}</h2>
                   <span class="sec-count is-busy">{running.length}</span>
                 </div>
                 {running.length ? (
                   <PagedGrid key="running" items={running} render={card} />
                 ) : (
                   <div class="home-empty-card">
-                    <span>当前没有正在执行的对话。</span>
+                    <span>{_t("当前没有正在执行的对话。")}</span>
                     {openThreads.length > 0 ? (
                       <button type="button" class="link-btn" onClick={() => onView('open')}>
-                        查看已打开的对话 ({openThreads.length})
+                        {_t("查看已打开的对话 (")}{openThreads.length})
                       </button>
                     ) : (
                       <button type="button" class="link-btn" onClick={() => onNew()}>
-                        新建一段对话
-                      </button>
+                        {_t("新建一段对话")}</button>
                     )}
                   </div>
                 )}
@@ -929,31 +910,30 @@ export function Home({
             ) : view === 'open' ? (
               <section class="home-sec">
                 <div class="home-sec-head">
-                  <h2>已打开（等待消息）</h2>
+                  <h2>{_t("已打开（等待消息）")}</h2>
                   <span class="sec-count">{openThreads.length}</span>
                 </div>
                 {openThreads.length ? (
                   <PagedGrid key="openThreads" items={openThreads} render={card} />
                 ) : (
                   <div class="home-empty-card">
-                    <span>当前没有已打开的空闲对话。</span>
+                    <span>{_t("当前没有已打开的空闲对话。")}</span>
                     <button type="button" class="link-btn" onClick={() => onNew()}>
-                      新建一段对话
-                    </button>
+                      {_t("新建一段对话")}</button>
                   </div>
                 )}
               </section>
             ) : view === 'today' || view === 'history' ? (
               <section class="home-sec">
                 <div class="home-sec-head">
-                  <h2>{view === 'history' ? '全部对话' : '今日活跃'}</h2>
+                  <h2>{view === 'history' ? _t("全部对话") : _t("今日活跃")}</h2>
                   <span class="sec-count">{visibleThreadsForBatch.length}</span>
-                  <button type="button" class="link-btn sec-act" onClick={() => onView('all')}>返回总览</button>
+                  <button type="button" class="link-btn sec-act" onClick={() => onView('all')}>{_t("返回总览")}</button>
                 </div>
                 {visibleThreadsForBatch.length ? (
                   <PagedGrid key={view} items={visibleThreadsForBatch} render={card} />
                 ) : (
-                  <div class="home-empty-card">{view === 'history' ? '还没有保存的对话。' : '今天还没有更新过的对话。'}</div>
+                  <div class="home-empty-card">{view === 'history' ? _t("还没有保存的对话。") : _t("今天还没有更新过的对话。")}</div>
                 )}
               </section>
             ) : (
@@ -961,12 +941,11 @@ export function Home({
                 {urgent.length > 0 && (
                   <section class="home-sec">
                     <div class="home-sec-head">
-                      <h2>需要你处理</h2>
+                      <h2>{_t("需要你处理")}</h2>
                       <span class="sec-count is-bad">{urgent.length}</span>
                       {onSeenAll && urgent.some((t) => t.needs === 'failed') && (
                         <button type="button" class="link-btn sec-act" onClick={onSeenAll}>
-                          全部已读
-                        </button>
+                          {_t("全部已读")}</button>
                       )}
                     </div>
                     <PagedGrid key="urgent" items={urgent} render={card} />
@@ -976,7 +955,7 @@ export function Home({
                 {running.length > 0 && (
                   <section class="home-sec">
                     <div class="home-sec-head">
-                      <h2>正在运行</h2>
+                      <h2>{_t("正在运行")}</h2>
                       <span class="sec-count is-busy">{running.length}</span>
                     </div>
                     <PagedGrid key="running" items={running} render={card} />
@@ -986,12 +965,11 @@ export function Home({
                 {doneThreads.length > 0 && (
                   <section class="home-sec">
                     <div class="home-sec-head">
-                      <h2>刚完成</h2>
+                      <h2>{_t("刚完成")}</h2>
                       <span class="sec-count is-done">{doneThreads.length}</span>
                       {onSeenAll && (
                         <button type="button" class="link-btn sec-act" onClick={onSeenAll}>
-                          全部已读
-                        </button>
+                          {_t("全部已读")}</button>
                       )}
                     </div>
                     <PagedGrid key="doneThreads" items={doneThreads} render={card} />
@@ -1001,7 +979,7 @@ export function Home({
                 {openThreads.length > 0 && (
                   <section class="home-sec">
                     <div class="home-sec-head">
-                      <h2>已打开</h2>
+                      <h2>{_t("已打开")}</h2>
                       <span class="sec-count is-open">{openThreads.length}</span>
                     </div>
                     <PagedGrid key="openThreads" items={openThreads} render={card} />
@@ -1011,9 +989,9 @@ export function Home({
                 {todayIdle.length > 0 && (
                   <section class="home-sec">
                     <div class="home-sec-head">
-                      <h2>今日对话</h2>
+                      <h2>{_t("今日对话")}</h2>
                       <span class="sec-count">{todayIdleCount}</span>
-                      {todayIdleCount > todayIdle.length && <button type="button" class="link-btn sec-act" onClick={() => onView('today')}>查看今日全部</button>}
+                      {todayIdleCount > todayIdle.length && <button type="button" class="link-btn sec-act" onClick={() => onView('today')}>{_t("查看今日全部")}</button>}
                     </div>
                     <div class="home-grid">{todayIdle.map(card)}</div>
                   </section>
@@ -1022,7 +1000,7 @@ export function Home({
                 {earlier.length > 0 && (
                   <section class="home-sec">
                     <div class="home-sec-head">
-                      <h2>最近记录</h2>
+                      <h2>{_t("最近记录")}</h2>
                       <span class="sec-count">{earlier.length}</span>
                     </div>
                     <div class="home-list-card">{earlier.map(compactRow)}</div>
@@ -1030,27 +1008,27 @@ export function Home({
                 )}
                 {hasTasks && (
                   <section class="home-sec">
-                    <div class="home-sec-head"><h2>协作与自动化</h2></div>
+                    <div class="home-sec-head"><h2>{_t("协作与自动化")}</h2></div>
                     <div class="home-hub home-task-bar">
                       {hasTeams && (
                         <div class="hub-tile">
-                          <button type="button" class="hub-name" onClick={() => onView('teams')}>多 AI 协作</button>
+                          <button type="button" class="hub-name" onClick={() => onView('teams')}>{_t("多 AI 协作")}</button>
                           <span class="hub-num">{teamCards.length}</span>
-                          <p class="hub-desc">{runningTeams.length ? `${runningTeams.length} 个进行中或待确认` : '分工、写审与比稿'}</p>
+                          <p class="hub-desc">{runningTeams.length ? _tt`${runningTeams.length} 个进行中或待确认` : _t("分工、写审与比稿")}</p>
                         </div>
                       )}
                       {hasWork && (
                         <div class="hub-tile">
-                          <button type="button" class="hub-name" onClick={() => onView('schedules')}>定时任务</button>
+                          <button type="button" class="hub-name" onClick={() => onView('schedules')}>{_t("定时任务")}</button>
                           <span class="hub-num">{status('定时任务', activeSchedules.length)}</span>
-                          <p class="hub-desc">{online && activeSchedules.length ? `下次${formatNextDue(nextSchedule, now)}` : '按计划自动提问'}</p>
+                          <p class="hub-desc">{online && activeSchedules.length ? _tt`下次${formatNextDue(nextSchedule, now)}` : _t("按计划自动提问")}</p>
                         </div>
                       )}
                       {hasChains && (
                         <div class="hub-tile">
-                          <button type="button" class="hub-name" onClick={() => onView('chains')}>对话接力</button>
+                          <button type="button" class="hub-name" onClick={() => onView('chains')}>{_t("对话接力")}</button>
                           <span class="hub-num">{status('对话接力', activeChains.length)}</span>
-                          <p class="hub-desc">{activeChains.length ? `${activeChains.length} 条接力等待触发` : '将回复转交给下一段对话'}</p>
+                          <p class="hub-desc">{activeChains.length ? _tt`${activeChains.length} 条接力等待触发` : _t("将回复转交给下一段对话")}</p>
                         </div>
                       )}
                     </div>
@@ -1072,7 +1050,7 @@ export function Home({
           onSaved={() => {
             setScheduleModal({ open: false, editing: null });
             loadAutomations();
-            onToast?.('定时任务已保存');
+            onToast?.(_t("定时任务已保存"));
           }}
         />
       )}
@@ -1085,7 +1063,7 @@ export function Home({
           onSaved={() => {
             setChainModal({ open: false, editing: null });
             loadAutomations();
-            onToast?.('对话接力已保存');
+            onToast?.(_t("对话接力已保存"));
           }}
         />
       )}

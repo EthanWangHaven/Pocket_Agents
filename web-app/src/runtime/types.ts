@@ -1,3 +1,5 @@
+
+import { _t } from './i18n';
 export interface RouteEntry {
   kind: 'lan' | 'tailscale' | 'tunnel' | 'own' | 'public' | string;
   url: string;
@@ -334,7 +336,15 @@ export const TOOL_CATALOG: Record<string, ToolMeta> = {
   pi: { id: 'pi', label: 'Pi', short: 'Pi', mono: 'PI', color: '#9a5b00', lightBg: '#fef3c7', lightFg: '#9a5b00', darkBg: '#3b2a10', darkFg: '#fcd34d', supportsChat: false },
   kiro: { id: 'kiro', label: 'Kiro CLI', short: 'Kiro', mono: 'KR', color: '#9333ea', lightBg: '#f5e8ff', lightFg: '#9333ea', darkBg: '#321c47', darkFg: '#e0b3ff', supportsChat: false },
   copilot: { id: 'copilot', label: 'Copilot CLI', short: 'Copilot', mono: 'CP', color: '#0b7a96', lightBg: '#e5f5f9', lightFg: '#0b7a96', darkBg: '#15303a', darkFg: '#8cd8eb', supportsChat: false },
-  shell: { id: 'shell', label: 'PowerShell 终端', short: 'Shell', mono: 'SH', color: '#5b6270', lightBg: '#eef0f5', lightFg: '#3f4756', darkBg: '#2a2f3d', darkFg: '#c5ccd9', supportsChat: false },
+  qwen: { id: 'qwen', label: 'Qwen Code', short: 'Qwen', mono: 'QW', color: '#5145c4', lightBg: '#eeecff', lightFg: '#5145c4', darkBg: '#25214a', darkFg: '#b9b1ff', supportsChat: true },
+  kimi: { id: 'kimi', label: 'Kimi Code', short: 'Kimi', mono: 'KM', color: '#1d6f6b', lightBg: '#e3f4f2', lightFg: '#186460', darkBg: '#14302e', darkFg: '#8fd8d2', supportsChat: true },
+  minimax: { id: 'minimax', label: 'MiniMax Code', short: 'MiniMax', mono: 'MM', color: '#b5451b', lightBg: '#fdece4', lightFg: '#a03c15', darkBg: '#3a2218', darkFg: '#f6b596', supportsChat: true },
+  goose: { id: 'goose', label: 'Goose', short: 'Goose', mono: 'GS', color: '#0f766e', lightBg: '#e1f4f1', lightFg: '#0f6a62', darkBg: '#122f2c', darkFg: '#8ed9d1', supportsChat: true },
+  kilo: { id: 'kilo', label: 'Kilo Code', short: 'Kilo', mono: 'KL', color: '#a16207', lightBg: '#fdf1dc', lightFg: '#8a5206', darkBg: '#352811', darkFg: '#f0c987', supportsChat: true },
+  omp: { id: 'omp', label: 'Oh My Pi', short: 'OMP', mono: 'OM', color: '#b02a6b', lightBg: '#fce7f1', lightFg: '#a12660', darkBg: '#3a1a2b', darkFg: '#f4a9cb', supportsChat: true },
+  auggie: { id: 'auggie', label: 'Auggie', short: 'Auggie', mono: 'AU', color: '#4338ca', lightBg: '#eae8fd', lightFg: '#3d33bd', darkBg: '#201d48', darkFg: '#b3adfa', supportsChat: true },
+  codebuddy: { id: 'codebuddy', label: 'CodeBuddy', short: 'CodeBuddy', mono: 'CB', color: '#0e7490', lightBg: '#e0f3f8', lightFg: '#0b647d', darkBg: '#122c35', darkFg: '#8ad4e6', supportsChat: true },
+  shell: { id: 'shell', label: _t("PowerShell 终端"), short: 'Shell', mono: 'SH', color: '#5b6270', lightBg: '#eef0f5', lightFg: '#3f4756', darkBg: '#2a2f3d', darkFg: '#c5ccd9', supportsChat: false },
 };
 
 export function toolMeta(tool: string): ToolMeta {

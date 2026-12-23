@@ -957,3 +957,18 @@ html[data-theme="dark"] .shell { transition: background-color .24s var(--ease) !
   padding: 0 !important;
   outline: none !important;
 }
+
+/* ---- Sidebar: handwritten brand, collapse toggle, collapsed rail ------------------------------ */
+.brand-name.brand-script {
+  font-family: "Snell Roundhand", "Segoe Script", "Apple Chancery", cursive;
+  font-size: 21px; font-weight: 600; letter-spacing: .2px; line-height: 1.1;
+}
+.side-brand-tools { display: inline-flex; align-items: center; gap: 5px; }
+.side-toggle-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: none;
+  border-radius: 7px; border: 1px solid var(--card-border); background: var(--panel); color: var(--muted);
+  cursor: pointer; transition: background-color .12s, color .12s;
+}
+.side-toggle-btn:hover { background: var(--raised); color: var(--ink); }
+.side-rail-collapsed { display: flex; flex-direction: column; align-items: center; padding-top: 15px; height: 100%; }
+.side-rail-collapsed .side-toggle-btn { width: 28px; height: 28px; }

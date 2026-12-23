@@ -16,14 +16,15 @@ import { Dots } from './Sidebar';
 import { VirtualTimeline } from './VirtualTimeline';
 import { ToolSwitch, type PendingSwitch } from './ToolSwitch';
 import { RunStatus, workingLabel } from './RunStatus';
+import { _t, _tt } from '../runtime/i18n';
 
 export type ActivityLevel = 'all' | 'key' | 'compact' | 'zen';
 
 const ACTIVITY_LEVEL_LABEL: Record<ActivityLevel, string> = {
-  all: '全部',
-  key: '关键',
-  compact: '精简',
-  zen: '仅对话',
+  all: _t("全部"),
+  key: _t("关键"),
+  compact: _t("精简"),
+  zen: _t("仅对话"),
 };
 
 function filterByActivity(messages: ChatMessageItem[], level: ActivityLevel): ChatMessageItem[] {
@@ -71,6 +72,7 @@ interface Props {
   onCloseSplit?: () => void;
   onChanged: () => void;
   onModelReplacement: (terminal: string) => void;
+  onToast?: (text: string, bad?: boolean) => void;
 }
 
 /** One conversation: what was said and done in it, and saying more, however it runs now. */
@@ -99,6 +101,7 @@ export function ThreadView(p: Props) {
   const [jump, setJump] = useState<{ index: number; nonce: number } | null>(null);
   const [switching, setSwitching] = useState('');
   const [restarting, setRestarting] = useState(false);
+  const [openingDesktop, setOpeningDesktop] = useState(false);
   const [problem, setProblem] = useState('');
   const [stoppingNow, setStoppingNow] = useState(false);
   const [flushingNow, setFlushingNow] = useState(false);
@@ -127,6 +130,7 @@ export function ThreadView(p: Props) {
     setActivityLevel('all');
     setQuery('');
     setProblem('');
+    setOpeningDesktop(false);
     setStoppingNow(false);
     setRecallInsert(null);
     setEditingPending(null);
@@ -153,7 +157,7 @@ export function ThreadView(p: Props) {
     if (!stillExists) {
       if (editingPending.text.trim()) {
         setRecallInsert({ nonce: Date.now(), text: editingPending.text, mode: 'return' });
-        setProblem('正在编辑的待发消息已被触发或移除，编辑内容已为你保存到输入框');
+        setProblem(_t("正在编辑的待发消息已被触发或移除，编辑内容已为你保存到输入框"));
       }
       setEditingPending(null);
     }
@@ -169,7 +173,7 @@ export function ThreadView(p: Props) {
       .then((flushed) => {
         if (flushed) p.onChanged();
       })
-      .catch((err: any) => setProblem(err?.message || '合并发送待发消息失败'));
+      .catch((err: any) => setProblem(err?.message || _t("合并发送待发消息失败")));
   }, [t.key, t.runtime, t.terminal?.id, phase, waitingPending.length, editingPending]);
 
   const closeSearch = () => {
@@ -264,6 +268,26 @@ export function ThreadView(p: Props) {
   const autoTakeOver = canAutoTakeOver(t, p.features);
   const meta = toolMeta(t.tool);
 
+  const canDesktopOpen = t.tool === 'claude' && Boolean(t.session) && p.features.includes('claude-desktop-resume')
+    && (t.runtime === 'idle' || (t.runtime === 'chat' && conv.messages.length > 0));
+
+  const handleDesktopOpen = async () => {
+    if (!canDesktopOpen || openingDesktop || working || phase === 'confirm') return;
+    setOpeningDesktop(true);
+    setProblem('');
+    try {
+      await act.openInClaudeDesktop(t);
+      p.onChanged();
+      const done = _t("已在 Claude 桌面端打开");
+      if (p.onToast) p.onToast(done); else setProblem(done);
+    } catch (err: any) {
+      const message = err?.message || _t("打开 Claude 桌面端失败");
+      if (p.onToast) p.onToast(message, true); else setProblem(message);
+    } finally {
+      setOpeningDesktop(false);
+    }
+  };
+
   const handleRestart = async () => {
     if (!p.onRestart || restarting || !restartAbility.ok) return;
     setRestarting(true);
@@ -271,7 +295,7 @@ export function ThreadView(p: Props) {
     try {
       await p.onRestart();
     } catch (err: any) {
-      setProblem(err?.message || '重启对话失败');
+      setProblem(err?.message || _t("重启对话失败"));
     } finally {
       setRestarting(false);
     }
@@ -288,7 +312,7 @@ export function ThreadView(p: Props) {
     try {
       await p.onReopen(to);
     } catch (err: any) {
-      setProblem(err?.message || '切换失败');
+      setProblem(err?.message || _t("切换失败"));
     } finally {
       setSwitching('');
     }
@@ -296,11 +320,11 @@ export function ThreadView(p: Props) {
 
   const viewSwitch =
     t.runtime === 'elsewhere' ? (
-      <span class="chip soft" title="这段对话开在电脑的其它窗口里">
+      <span class="chip soft" title={_t("这段对话开在电脑的其它窗口里")}>
         {t.place}
       </span>
     ) : ['claude', 'codex'].includes(t.tool) ? (
-      <div class="seg" role="tablist" aria-label="显示方式">
+      <div class="seg" role="tablist" aria-label={_t("显示方式")}>
         {(['chat', 'screen'] as const).map((v) => {
           const on = t.runtime === v || (t.runtime === 'idle' && v === 'chat');
           const allowed = !on && (t.runtime === 'idle' ? v === 'screen' : reopen.ok && reopen.to === v);
@@ -312,10 +336,10 @@ export function ThreadView(p: Props) {
               aria-selected={on}
               class={on ? 'on' : ''}
               disabled={Boolean(switching) || (!on && !allowed)}
-              title={on ? undefined : allowed ? (v === 'chat' ? '以对话方式继续这段对话' : `在 ${meta.label} 自己的终端界面里继续`) : reopen.why}
+              title={on ? undefined : allowed ? (v === 'chat' ? _t("以对话方式继续这段对话") : _tt`在 ${meta.label} 自己的终端界面里继续`) : reopen.why}
               onClick={() => !on && allowed && switchTo(v)}
             >
-              {switching === v ? '切换中…' : v === 'chat' ? '对话' : '终端'}
+              {switching === v ? _t("切换中…") : v === 'chat' ? _t("对话") : _t("终端")}
             </button>
           );
         })}
@@ -347,7 +371,7 @@ export function ThreadView(p: Props) {
       await chatOutbox.flush(t, ['waiting']);
       p.onChanged();
     } catch (err: any) {
-      setProblem(err?.message || '停止并发送失败');
+      setProblem(err?.message || _t("停止并发送失败"));
     } finally {
       setFlushingNow(false);
     }
@@ -361,7 +385,7 @@ export function ThreadView(p: Props) {
       await chatOutbox.flush(t, ['paused']);
       p.onChanged();
     } catch (err: any) {
-      setProblem(err?.message || '合并发送失败');
+      setProblem(err?.message || _t("合并发送失败"));
     } finally {
       setFlushingNow(false);
     }
@@ -385,16 +409,16 @@ export function ThreadView(p: Props) {
   const isStale = Boolean(t.terminal?.stale);
   const headState =
     phase === 'confirm'
-      ? { label: '等你确认', cls: 'st-bad' }
+      ? { label: _t("等你确认"), cls: 'st-bad' }
       : phase === 'busy' || phase === 'starting'
-        ? { label: (working && workingLabel(workingMode)) || '运行中', cls: 'st-busy', pulse: true }
+        ? { label: (working && workingLabel(workingMode)) || _t("运行中"), cls: 'st-busy', pulse: true }
         : phase === 'failed'
-          ? { label: '出错', cls: 'st-bad' }
+          ? { label: _t("出错"), cls: 'st-bad' }
           : isStale
-            ? { label: '久未更新', cls: 'st-idle' }
+            ? { label: _t("久未更新"), cls: 'st-idle' }
             : t.runtime !== 'idle'
-              ? { label: '已打开', cls: 'st-open' }
-              : { label: '已保存', cls: 'st-idle' };
+              ? { label: _t("已打开"), cls: 'st-open' }
+              : { label: _t("已保存"), cls: 'st-idle' };
 
   const cycleActivityLevel = () => {
     const order: ActivityLevel[] = ['all', 'key', 'compact', 'zen'];
@@ -408,7 +432,7 @@ export function ThreadView(p: Props) {
       <header class={`thread-head${toolsOpen ? ' tools-open' : ' tools-closed'}`}>
         <div class="head-main">
           {p.onBackToList && (
-            <button type="button" class="back-to-list" onClick={p.onBackToList} aria-label="返回对话列表">
+            <button type="button" class="back-to-list" onClick={p.onBackToList} aria-label={_t("返回对话列表")}>
               <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
                 <path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
@@ -426,7 +450,7 @@ export function ThreadView(p: Props) {
           </span>
           <button type="button" class="tools-toggle" aria-expanded={toolsOpen}
             onClick={() => setToolsOpen(!toolsOpen)}>
-            {toolsOpen ? '收起' : '工具'}
+            {toolsOpen ? _t("收起") : _t("工具")}
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" />
             </svg>
@@ -435,18 +459,17 @@ export function ThreadView(p: Props) {
         {viewSwitch}
         <div class="head-meta">
           {(t.project || t.folder) && (
-            <button type="button" class="chip" onClick={p.onOpenFiles} title={`打开项目文件：${t.folder || t.project}`}>
+            <button type="button" class="chip" onClick={p.onOpenFiles} title={_tt`打开项目文件：${t.folder || t.project}`}>
               {t.project || t.folder.split(/[\\/]/).pop()}
             </button>
           )}
           {t.project && <BranchMenu project={t.project} worktree={t.worktree} known={t.branch} />}
-          {t.terminal?.mode === 'read' && <span class="chip soft">只读</span>}
+          {t.terminal?.mode === 'read' && <span class="chip soft">{_t("只读")}</span>}
         </div>
         <div class="head-actions">
           {p.split && p.onCloseSplit ? (
             <button type="button" class="btn quiet small" onClick={p.onCloseSplit}>
-              关闭分屏
-            </button>
+              {_t("关闭分屏")}</button>
           ) : (
             <>
               {t.runtime !== 'screen' && hasFilterableSteps && (
@@ -454,9 +477,9 @@ export function ThreadView(p: Props) {
                   type="button"
                   class={`btn quiet small${activityLevel !== 'all' ? ' on' : ''}`}
                   onClick={cycleActivityLevel}
-                  title="切换活动过程显示密度：全部 / 关键 / 精简 / 仅对话（搜索时自动展开全部）"
+                  title={_t("切换活动过程显示密度：全部 / 关键 / 精简 / 仅对话（搜索时自动展开全部）")}
                 >
-                  <span class="view-label">视图：</span>{ACTIVITY_LEVEL_LABEL[displayLevel]}
+                  <span class="view-label">{_t("视图：")}</span>{ACTIVITY_LEVEL_LABEL[displayLevel]}
                 </button>
               )}
               {t.runtime !== 'screen' && turnCount >= 2 && (
@@ -467,17 +490,16 @@ export function ThreadView(p: Props) {
                     aria-expanded={outlineOpen}
                     class={`btn quiet small${outlineOpen ? ' on' : ''}`}
                     onClick={() => setOutlineOpen((v) => !v)}
-                    title={`对话大纲（共 ${turnCount} 轮提问）`}
+                    title={_tt`对话大纲（共 ${turnCount} 轮提问）`}
                   >
-                    大纲<span class="outline-count"> {turnCount}</span>
+                    {_t("大纲")}<span class="outline-count"> {turnCount}</span>
                   </button>
                   {outlineOpen && (
-                    <div class="outline-pop" role="region" aria-label="对话大纲">
+                    <div class="outline-pop" role="region" aria-label={_t("对话大纲")}>
                       <div class="outline-pop-head">
-                        <span>对话大纲 · {outline.length} 轮</span>
+                        <span>{_t("对话大纲 ·")}{' '}{outline.length} {_t("轮")}</span>
                         <button type="button" class="link-btn" onClick={() => { setOutlineOpen(false); outlineButton.current?.focus(); }}>
-                          关闭
-                        </button>
+                          {_t("关闭")}</button>
                       </div>
                       <PagedGrid items={outline} className="outline-pop-list" scrollSection={false} render={(entry, idx) => (
                           <button
@@ -508,13 +530,31 @@ export function ThreadView(p: Props) {
                   class={`icon-btn${searching ? ' on' : ''}`}
                   aria-expanded={searching}
                   onClick={() => searching ? closeSearch() : setSearching(true)}
-                  title="在对话里查找 (Ctrl+F)"
-                  aria-label="在对话里查找"
+                  title={_t("在对话里查找 (Ctrl+F)")}
+                  aria-label={_t("在对话里查找")}
                 >
                   <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
                     <circle cx="8.8" cy="8.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.5" />
                     <path d="m12.6 12.6 3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
                   </svg>
+                </button>
+              )}
+              {canDesktopOpen && (
+                <button
+                  type="button"
+                  class="icon-btn head-tool-btn head-secondary"
+                  disabled={openingDesktop || working || phase === 'confirm'}
+                  onClick={handleDesktopOpen}
+                  aria-label={_t("在 Claude 桌面端打开")}
+                  title={working || phase === 'confirm'
+                    ? _t("这轮回答结束后才能在 Claude 桌面端打开")
+                    : _t("把这段对话导入 Claude 桌面端；以后在 Claude 桌面端也能看到并继续")}
+                >
+                  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                    <path d="M11 4h5v5M16 4l-8 8M14 11v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"
+                      fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span class="head-tool-label">{openingDesktop ? _t("正在打开…") : _t("桌面端")}</span>
                 </button>
               )}
               {p.onRestart && (t.runtime === 'chat' || t.runtime === 'screen') && (
@@ -523,47 +563,46 @@ export function ThreadView(p: Props) {
                   class="btn quiet small head-secondary"
                   disabled={restarting || !restartAbility.ok}
                   onClick={handleRestart}
-                  title={restartAbility.ok ? '重启对话进程以生效新修改的 MCP、Skills、规则或环境变量（保留当前上下文）' : restartAbility.why}
+                  title={restartAbility.ok ? _t("重启对话进程以生效新修改的 MCP、Skills、规则或环境变量（保留当前上下文）") : restartAbility.why}
                 >
-                  {restarting ? '重启中…' : '重启'}
+                  {restarting ? _t("重启中…") : _t("重启")}
                 </button>
               )}
               {p.canForward && (
-                <button type="button" class="btn quiet small head-secondary" onClick={p.onHandOff} title="把当前进展摘要发给另一段开着的对话">
-                  转发
-                </button>
+                <button type="button" class="btn quiet small head-secondary" onClick={p.onHandOff} title={_t("把当前进展摘要发给另一段开着的对话")}>
+                  {_t("转发")}</button>
               )}
               <button
                 type="button"
                 class={`icon-btn head-tool-btn${p.terminalOpen ? ' on' : ''}`}
                 onClick={p.onToggleTerminal}
-                aria-label="项目终端"
+                aria-label={_t("项目终端")}
                 aria-pressed={p.terminalOpen}
-                title="项目终端 (Ctrl+J)"
+                title={_t("项目终端 (Ctrl+J)")}
               >
                 <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
                   <rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
                   <path d="m6 8 2.5 2L6 12M10.5 12.5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                <span class="head-tool-label">终端</span>
+                <span class="head-tool-label">{_t("终端")}</span>
               </button>
               <button
                 type="button"
                 class={`icon-btn head-tool-btn${p.inspectorOpen ? ' on' : ''}`}
                 onClick={p.onToggleInspector}
-                aria-label="变更与文件"
+                aria-label={_t("变更与文件")}
                 aria-expanded={p.inspectorOpen}
-                title="变更与文件 (Ctrl+B)"
+                title={_t("变更与文件 (Ctrl+B)")}
               >
                 <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
                   <rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
                   <path d="M12.5 3.5v13" stroke="currentColor" stroke-width="1.5" />
                 </svg>
-                <span class="head-tool-label">文件</span>
+                <span class="head-tool-label">{_t("文件")}</span>
               </button>
             </>
           )}
-          <button type="button" class="icon-btn" title="更多操作" onClick={(e) => p.onMenu(e as unknown as MouseEvent)}>
+          <button type="button" class="icon-btn" title={_t("更多操作")} onClick={(e) => p.onMenu(e as unknown as MouseEvent)}>
             <Dots />
           </button>
         </div>
@@ -571,14 +610,13 @@ export function ThreadView(p: Props) {
 
       {waitingChildConfirm && waitingChildConfirm.terminal && (
         <div class="banner bad security-surface" data-security-surface="1">
-          <span>子任务“{waitingChildConfirm.title}”正在等待确认</span>
+          <span>{_t("子任务“")}{waitingChildConfirm.title}{_t("”正在等待确认")}</span>
           <button
             type="button"
             class="primary-btn compact"
             onClick={() => p.onOpenTerminal(waitingChildConfirm.terminal!.id)}
           >
-            前往确认
-          </button>
+            {_t("前往确认")}</button>
         </div>
       )}
 
@@ -586,8 +624,7 @@ export function ThreadView(p: Props) {
         <div class="banner bad">
           <span>{problem}</span>
           <button type="button" class="link-btn" onClick={() => setProblem('')}>
-            知道了
-          </button>
+            {_t("知道了")}</button>
         </div>
       )}
 
@@ -596,9 +633,9 @@ export function ThreadView(p: Props) {
           <input
             ref={searchBox}
             type="search"
-            placeholder="在这段对话里查找"
+            placeholder={_t("在这段对话里查找")}
             value={query}
-            aria-label="在这段对话里查找"
+            aria-label={_t("在这段对话里查找")}
             onInput={(e) => {
               setQuery(e.currentTarget.value);
               setCursor(0);
@@ -614,18 +651,18 @@ export function ThreadView(p: Props) {
               }
             }}
           />
-          <span class="find-count" role="status">{query.trim() ? (hits.length ? `${cursor + 1} / ${hits.length}` : '没有找到') : ''}</span>
-          <button type="button" class="icon-btn" disabled={!hits.length} onClick={() => step(-1)} title="上一个">
+          <span class="find-count" role="status">{query.trim() ? (hits.length ? `${cursor + 1} / ${hits.length}` : _t("没有找到")) : ''}</span>
+          <button type="button" class="icon-btn" disabled={!hits.length} onClick={() => step(-1)} title={_t("上一个")}>
             ↑
           </button>
-          <button type="button" class="icon-btn" disabled={!hits.length} onClick={() => step(1)} title="下一个">
+          <button type="button" class="icon-btn" disabled={!hits.length} onClick={() => step(1)} title={_t("下一个")}>
             ↓
           </button>
           <button
             type="button"
             class="icon-btn"
             onClick={closeSearch}
-            title="关闭"
+            title={_t("关闭")}
           >
             ×
           </button>
@@ -660,16 +697,15 @@ export function ThreadView(p: Props) {
                 await act.answer(t, ask, decision);
                 p.onChanged();
               } catch (err: any) {
-                setProblem(err?.message || '没有提交');
+                setProblem(err?.message || _t("没有提交"));
               }
             }}
           />
           {t.runtime === 'elsewhere' && !say.ok && takeOver.ok && !autoTakeOver && (
             <div class="banner">
               <span>{say.why}</span>
-              <button type="button" class="btn quiet small" onClick={() => p.onTakeOver().catch((e) => setProblem(e?.message || '接管失败'))}>
-                接管到这里
-              </button>
+              <button type="button" class="btn quiet small" onClick={() => p.onTakeOver().catch((e) => setProblem(e?.message || _t("接管失败")))}>
+                {_t("接管到这里")}</button>
             </div>
           )}
           {childTasks.length > 0 && (
@@ -679,8 +715,8 @@ export function ThreadView(p: Props) {
                 class={`worker-dock-pill${waitingChildConfirm ? ' is-alert' : ''}`}
                 onClick={() => setWorkerDockOpen((v) => !v)}
               >
-                <span>子任务 {childTasks.length}</span>
-                {activeChildCount > 0 && <span class="wd-live">进行中 {activeChildCount}</span>}
+                <span>{_t("子任务")}{' '}{childTasks.length}</span>
+                {activeChildCount > 0 && <span class="wd-live">{_t("进行中")}{' '}{activeChildCount}</span>}
                 <span>{workerDockOpen ? '▾' : '▸'}</span>
               </button>
               {workerDockOpen && (
@@ -697,7 +733,7 @@ export function ThreadView(p: Props) {
                       </span>
                       <span class="wd-title">{ct.title}</span>
                       <span class={`wd-state${ct.needs === 'confirm' ? ' is-bad' : ''}`}>
-                        {ct.needs === 'confirm' ? '待确认' : ct.busy ? '运行中' : '已结束'}
+                        {ct.needs === 'confirm' ? _t("待确认") : ct.busy ? _t("运行中") : _t("已结束")}
                       </span>
                     </button>
                   ))}
@@ -708,23 +744,23 @@ export function ThreadView(p: Props) {
           <div class="thread-feedback">
             <RunStatus key={t.terminal?.id || t.key} phase={phase} since={since} workingMode={workingMode} stale={isStale} />
             {(pending.length > 0 || queued.length > 0) && (
-              <div class="pending-panel" aria-label="待发送消息" aria-live="polite">
+              <div class="pending-panel" aria-label={_t("待发送消息")} aria-live="polite">
                 {waitingPending.length > 0 && (
                   <div class="pending-group">
                     <div class="pending-head">
                       <span class="pending-title">
-                        <strong>待发送 · {waitingPending.length} 条</strong>
-                        <span>{waitingPending.length > 1 ? '本轮结束后合并一次发出' : '本轮结束后发出'}</span>
+                        <strong>{_t("待发送 ·")}{' '}{waitingPending.length} {_t("条")}</strong>
+                        <span>{waitingPending.length > 1 ? _t("本轮结束后合并一次发出") : _t("本轮结束后发出")}</span>
                       </span>
                       <span class="pending-acts">
                         {working && canStopChat && (
                           <button type="button" class="pending-act primary" disabled={flushingNow} onClick={stopAndFlushWaiting}>
-                            {flushingNow ? '正在发送…' : waitingPending.length > 1 ? '停止并合并发送' : '停止并立即发送'}
+                            {flushingNow ? _t("正在发送…") : waitingPending.length > 1 ? _t("停止并合并发送") : _t("停止并立即发送")}
                           </button>
                         )}
                         {!working && phase === 'idle' && (
                           <button type="button" class="pending-act primary" disabled={flushingNow} onClick={stopAndFlushWaiting}>
-                            {waitingPending.length > 1 ? '立即合并发送' : '立即发出'}
+                            {waitingPending.length > 1 ? _t("立即合并发送") : _t("立即发出")}
                           </button>
                         )}
                         <button
@@ -733,8 +769,7 @@ export function ThreadView(p: Props) {
                           disabled={flushingNow}
                           onClick={() => t.terminal && chatOutbox.clearDrafts(t.terminal.id, ['waiting'])}
                         >
-                          清空
-                        </button>
+                          {_t("清空")}</button>
                       </span>
                     </div>
                     <ul class="pending-list">
@@ -756,8 +791,8 @@ export function ThreadView(p: Props) {
                                   }
                                 }}
                               />
-                              <button type="button" class="link-btn" onClick={commitEditPending}>保存</button>
-                              <button type="button" class="link-btn" onClick={() => setEditingPending(null)}>取消</button>
+                              <button type="button" class="link-btn" onClick={commitEditPending}>{_t("保存")}</button>
+                              <button type="button" class="link-btn" onClick={() => setEditingPending(null)}>{_t("取消")}</button>
                             </span>
                           ) : (
                             <>
@@ -765,13 +800,12 @@ export function ThreadView(p: Props) {
                                 {[m.text, ...m.pictures.map((path) => path.split('/').pop())].filter(Boolean).join(' · ')}
                               </span>
                               <button type="button" class="link-btn" onClick={() => startEditPending(m.id, m.text, m.pictures, 'waiting')}>
-                                编辑
-                              </button>
+                                {_t("编辑")}</button>
                               <button
                                 type="button"
                                 class="pending-del"
-                                title="移除这条待发送消息"
-                                aria-label="移除"
+                                title={_t("移除这条待发送消息")}
+                                aria-label={_t("移除")}
                                 onClick={() => chatOutbox.remove(new Set([m.id]))}
                               >
                                 ×
@@ -788,8 +822,8 @@ export function ThreadView(p: Props) {
                   <div class="pending-group is-paused">
                     <div class="pending-head">
                       <span class="pending-title">
-                        <strong>已暂停待发 · {pausedPending.length} 条</strong>
-                        <span>可先输入新指令，或随时合并发出</span>
+                        <strong>{_t("已暂停待发 ·")}{' '}{pausedPending.length} {_t("条")}</strong>
+                        <span>{_t("可先输入新指令，或随时合并发出")}</span>
                       </span>
                       <span class="pending-acts">
                         <button
@@ -798,7 +832,7 @@ export function ThreadView(p: Props) {
                           disabled={flushingNow || working || phase === 'confirm'}
                           onClick={flushPaused}
                         >
-                          {pausedPending.length > 1 ? '合并发送' : '立即发送'}
+                          {pausedPending.length > 1 ? _t("合并发送") : _t("立即发送")}
                         </button>
                         <button
                           type="button"
@@ -806,8 +840,7 @@ export function ThreadView(p: Props) {
                           disabled={flushingNow}
                           onClick={() => t.terminal && chatOutbox.clearDrafts(t.terminal.id, ['paused'])}
                         >
-                          清空
-                        </button>
+                          {_t("清空")}</button>
                       </span>
                     </div>
                     <ul class="pending-list">
@@ -829,8 +862,8 @@ export function ThreadView(p: Props) {
                                   }
                                 }}
                               />
-                              <button type="button" class="link-btn" onClick={commitEditPending}>保存</button>
-                              <button type="button" class="link-btn" onClick={() => setEditingPending(null)}>取消</button>
+                              <button type="button" class="link-btn" onClick={commitEditPending}>{_t("保存")}</button>
+                              <button type="button" class="link-btn" onClick={() => setEditingPending(null)}>{_t("取消")}</button>
                             </span>
                           ) : (
                             <>
@@ -838,13 +871,12 @@ export function ThreadView(p: Props) {
                                 {[m.text, ...m.pictures.map((path) => path.split('/').pop())].filter(Boolean).join(' · ')}
                               </span>
                               <button type="button" class="link-btn" onClick={() => startEditPending(m.id, m.text, m.pictures, 'paused')}>
-                                编辑
-                              </button>
+                                {_t("编辑")}</button>
                               <button
                                 type="button"
                                 class="pending-del"
-                                title="移除这条待发送消息"
-                                aria-label="移除"
+                                title={_t("移除这条待发送消息")}
+                                aria-label={_t("移除")}
                                 onClick={() => chatOutbox.remove(new Set([m.id]))}
                               >
                                 ×
@@ -861,7 +893,7 @@ export function ThreadView(p: Props) {
                   <ul class="pending-list">
                     {queued.map((m) => (
                       <li key={m.id}>
-                        <strong>{({ queued: '待发送', paused: '已暂停发送', sending: '发送中' })[m.state]}</strong>
+                        <strong>{({ queued: _t("待发送"), paused: _t("已暂停发送"), sending: _t("发送中") })[m.state]}</strong>
                         <span class="pending-text">{m.text}</span>
                       </li>
                     ))}
@@ -869,14 +901,13 @@ export function ThreadView(p: Props) {
                       const unknown = m.state === 'unknown' || t.runtime !== 'chat';
                       return (
                         <li key={m.id}>
-                          <strong>{unknown ? '送达结果未知' : m.state === 'sending' ? '正在提交' : '已提交，等待接收'}</strong>
+                          <strong>{unknown ? _t("送达结果未知") : m.state === 'sending' ? _t("正在提交") : _t("已提交，等待接收")}</strong>
                           <span class="pending-text">
                             {[m.text, ...m.pictures.map((path) => path.split('/').pop())].filter(Boolean).join(' · ')}
                           </span>
                           {unknown && (
                             <button type="button" class="link-btn" onClick={() => chatOutbox.remove(new Set([m.id]))}>
-                              已核对
-                            </button>
+                              {_t("已核对")}</button>
                           )}
                         </li>
                       );
@@ -892,12 +923,10 @@ export function ThreadView(p: Props) {
                 {toolMeta(pendingSwitch.tool).mono}
               </span>
               <span class="switch-banner-text">
-                下一条消息将由 {toolLabel(pendingSwitch.tool)}
-                {pendingSwitch.model ? `（${pendingSwitch.model}）` : ''} 在当前对话里继续
-              </span>
+                {_t("下一条消息将由")}{' '}{toolLabel(pendingSwitch.tool)}
+                {pendingSwitch.model ? `（${pendingSwitch.model}）` : ''} {_t("在当前对话里继续")}</span>
               <button type="button" class="link-btn" onClick={() => setPendingSwitch(null)}>
-                取消
-              </button>
+                {_t("取消")}</button>
             </div>
           )}
           <Composer
@@ -906,16 +935,16 @@ export function ThreadView(p: Props) {
             project={t.project}
             placeholder={
               pendingSwitch
-                ? `输入消息，发送后由 ${toolLabel(pendingSwitch.tool)} 继续`
+                ? _tt`输入消息，发送后由 ${toolLabel(pendingSwitch.tool)} 继续`
                 : autoTakeOver
-                  ? `直接输入并发送，将自动接管电脑上的空闲 ${toolLabel(t.tool)} 会话继续`
+                  ? _tt`直接输入并发送，将自动接管电脑上的空闲 ${toolLabel(t.tool)} 会话继续`
                   : t.runtime === 'idle'
-                    ? `接着这段对话说点什么，${toolLabel(t.tool)} 会在这里继续`
+                    ? _tt`接着这段对话说点什么，${toolLabel(t.tool)} 会在这里继续`
                     : stoppingNow
-                      ? '输入新指令，发送后会立即执行'
+                      ? _t("输入新指令，发送后会立即执行")
                       : working
-                        ? '补充要求（可多条累计，或点“停止并发送”立即执行）'
-                        : '说点什么'
+                        ? _t("补充要求（可多条累计，或点“停止并发送”立即执行）")
+                        : _t("说点什么")
             }
             key={t.key}
             allowFiles={p.features.includes('file-attachments')}
@@ -943,19 +972,19 @@ export function ThreadView(p: Props) {
             queueMode={queueMode && !pendingSwitch}
             steerMode={steerWhileBusy && !pendingSwitch}
             stopping={stoppingNow}
-            disabled={phase === 'confirm' ? '先回答它的确认请求' : composerDisabled}
+            disabled={phase === 'confirm' ? _t("先回答它的确认请求") : composerDisabled}
             insert={composerInsert}
             onSend={async (text, pictures) => {
               if (pendingSwitch) {
-                if (pictures.length > 0) throw new Error('换 AI 的第一条消息暂不支持附件，请先发送文字');
-                if (working || phase === 'confirm' || phase === 'starting') throw new Error('请等这一轮结束后再切换 AI');
+                if (pictures.length > 0) throw new Error(_t("换 AI 的第一条消息暂不支持附件，请先发送文字"));
+                if (working || phase === 'confirm' || phase === 'starting') throw new Error(_t("请等这一轮结束后再切换 AI"));
                 const nextTerm = await act.handover(t, pendingSwitch.tool, text, pendingSwitch.model, pendingSwitch.effort);
                 setPendingSwitch(null);
                 p.onHandedTo(nextTerm);
                 return;
               }
               if (autoTakeOver) {
-                if (pictures.length > 0) throw new Error('首次接管发送暂不支持附件，请先发文字');
+                if (pictures.length > 0) throw new Error(_t("首次接管发送暂不支持附件，请先发文字"));
                 await p.onTakeOver(text);
                 p.onChanged();
                 return;
