@@ -13,7 +13,7 @@
 ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20Android%20%7C%20iOS%20%7C%20Linux-2f6fe4)
 [![许可：MIT](https://img.shields.io/github/license/EthanWangHaven/Pocket_Agents)](LICENSE)
 
-[下载](#下载与安装) · [三步开始](#三步开始) · [支持的-ai-工具](#一个工作台驱动电脑上的全部-ai-工具) · [连接方式](#连接方式不止局域网) · [产品宣传页](promo.html) · [帮助](docs/HELP.md) · [仓库结构](docs/STRUCTURE.md)
+[下载](#下载与安装) · [三步开始](#三步开始) · [支持的-ai-工具](#一个工作台驱动电脑上的全部-ai-工具) · [连接方式](#连接方式不止局域网) · [产品宣传页](https://ethanwanghaven.github.io/apps/pocket-agents/index.html#top) · [帮助](docs/HELP.md) · [仓库结构](docs/STRUCTURE.md)
 
 </div>
 
