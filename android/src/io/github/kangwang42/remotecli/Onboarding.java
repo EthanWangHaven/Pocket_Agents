@@ -27,37 +27,50 @@ final class Onboarding {
     private static final class Page {
         String title, script, subtitle, button;
         String[][] rows;            // {title, description}
+        int[] icons;                // one drawable for each row (null for numbered rows)
         boolean numbered;
-        Page(String title, String script, String subtitle, String button, String[][] rows, boolean numbered) {
-            this.title = title; this.script = script; this.subtitle = subtitle; this.button = button; this.rows = rows; this.numbered = numbered;
+        Page(String title, String script, String subtitle, String button, String[][] rows, int[] icons, boolean numbered) {
+            this.title = title; this.script = script; this.subtitle = subtitle; this.button = button; this.rows = rows; this.icons = icons; this.numbered = numbered;
         }
     }
 
     private static final Page[] CONTENT = new Page[] {
-        new Page("欢迎来到", "Pocket Agents", "把电脑上的 AI 带到手机上。\n在外面，也能接着问、接着看、接着改。", "开始使用", null, false),
+        new Page("欢迎来到", "Pocket Agents", "把电脑上的 AI 带到手机上。\n在外面，也能接着问、接着看、接着改。", "下一步", null, null, false),
         new Page("你的 AI，都在电脑上", null, "电脑上已经装好、登录好的 AI，不用在手机上重新配置。", "下一步",
             new String[][] {
                 {"Claude Code · Codex · DeepSeek Harness", "还有终端和项目文件，都在同一个列表里。"},
                 {"还是原来那段对话", "手机发的话进到电脑上原来那段对话里，回答也出现在原处。"},
-            }, false),
+            },
+            new int[] { R.drawable.ic_computer, R.drawable.ic_say }, false),
         new Page("在外面，也能接着聊", null, "离开电脑之后，任务照样在电脑上跑，你只要看着它。", "下一步",
             new String[][] {
                 {"看进度", "任务跑到哪一步、在等你确认什么，一眼就能看到。"},
                 {"发一句话", "补充要求、改变方向，不用等回到电脑前。"},
                 {"点一下确认", "允许或拒绝，不用守着电脑。"},
-            }, false),
+            },
+            new int[] { R.drawable.ic_clock, R.drawable.ic_say, R.drawable.ic_check }, false),
         new Page("两种连接方式", null, "按你所在的位置选一个就行，之后随时能改。", "下一步",
             new String[][] {
                 {"同一个 Wi-Fi：扫码直连", "电脑和手机在同一网络，扫电脑窗口里的二维码就能连上，最快。"},
                 {"不在同一网络：公网隧道或自建中转", "电脑在学校或公司内网、人在外面时用；也可以用自己的服务器当中转。"},
-            }, false),
-        new Page("连接你的电脑", null, "最后一步，马上就好。", "连接你的电脑",
+            },
+            new int[] { R.drawable.ic_link, R.drawable.ic_handoff }, false),
+        new Page("连接你的电脑", null, "最后一步，马上就好。", "开始使用",
             new String[][] {
                 {"在电脑上打开 Pocket Agents", "第一次启动会显示连接二维码。"},
                 {"手机上点「扫码添加电脑」", "对准电脑窗口里的二维码，自动连上。"},
                 {"连上后，就能看到电脑上的对话和项目", "随时可以在「我的 → 外观」里切换浅色或深色。"},
-            }, true),
+            }, null, true),
     };
+
+    /** The handwritten script used for "Pocket Agents": Dancing Script (OFL), falling back to Android's casual family. */
+    private Typeface scriptTypeface() {
+        try {
+            return activity.getResources().getFont(R.font.dancing_script);
+        } catch (Throwable missing) {
+            return Typeface.create("casual", Typeface.NORMAL);
+        }
+    }
 
     View build(final int index) {
         final int page = Math.max(0, Math.min(PAGES - 1, index));
@@ -113,8 +126,8 @@ final class Onboarding {
         body.addView(title);
 
         if (content.script != null) {
-            TextView script = kit.text(content.script, 31, ink);
-            script.setTypeface(Typeface.create("serif", Typeface.ITALIC));
+            TextView script = kit.text(content.script, 36, ink);
+            script.setTypeface(scriptTypeface());
             script.setPadding(0, kit.dp(2), 0, 0);
             body.addView(script);
         }
@@ -140,9 +153,8 @@ final class Onboarding {
                     number.setContentDescription("");
                     mark = number;
                 } else {
-                    View dot = new View(activity);
-                    dot.setBackground(kit.shape(ink, 0, 4));
-                    mark = dot;
+                    int glyph = content.icons != null && i < content.icons.length ? content.icons[i] : R.drawable.ic_check;
+                    mark = kit.tintedTile(glyph, kit.mix(ink, bg, 0.10f), ink, 28, 8);
                 }
                 LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(kit.dp(28), kit.dp(28));
                 markParams.topMargin = kit.dp(1);

@@ -19,6 +19,7 @@
 | SheetJS Community Edition (`xlsx`) | 0.20.3 | Apache-2.0 | `web/files/vendor/xlsx.full.min.js` |
 | PDF.js (`pdfjs-dist`) | 3.11.174 | Apache-2.0 | `web/files/vendor/pdf.min.js`, `pdf.worker.min.js`, `cmaps/` |
 | ZXing core | 3.5.3 | Apache-2.0 | inside the Android app only; reads the QR code |
+| Dancing Script | `DancingScript[wght].ttf` from [google/fonts](https://github.com/google/fonts/tree/main/ofl/dancingscript) | OFL-1.1 | `android/res/font/dancing_script.ttf` (Android app only; handwritten brand title of the first-run guide); license text in `android/DANCING_SCRIPT_OFL.txt` |
 | Python embeddable package | 3.12.10 | PSF-2.0 | inside the Windows installer only (`python/`) |
 
 The license texts of the terminal's four and of the six file viewers are next to the files;
