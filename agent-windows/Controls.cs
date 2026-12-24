@@ -242,15 +242,6 @@ public static class Theme {
         }
     }
 
-    /// The handwritten brand type used at the top of the tray menu (falls back to italic UI type where missing).
-    public static Font Script(float size = 12f) {
-        try {
-            var font = new Font("Segoe Script", size, FontStyle.Regular, GraphicsUnit.Point);
-            if (String.Equals(font.Name, "Segoe Script", StringComparison.OrdinalIgnoreCase)) return font;
-            font.Dispose();
-        } catch { }
-        return new Font(Family, size, FontStyle.Italic | FontStyle.Bold, GraphicsUnit.Point);
-    }
     /// A glyph of the Windows icon font as a transparent bitmap, for a menu entry.
     public static Bitmap MenuGlyph(string glyph, Color color, float box) {
         int size = Math.Max(12, (int)Math.Round(box));
@@ -286,7 +277,7 @@ public static class Theme {
 }
 
 /// The tray icon's menu: the same calm surfaces as the console — rounded corners, the palette of the current
-/// theme, a handwritten brand row and a glyph beside every entry. Built again whenever the palette changes.
+/// theme and a glyph beside every entry. Built again whenever the palette changes.
 public sealed class TrayMenu : ContextMenuStrip {
     bool roundedByDwm;
     public TrayMenu() {
@@ -298,12 +289,10 @@ public sealed class TrayMenu : ContextMenuStrip {
         ShowImageMargin = false; ShowCheckMargin = false;
         DropShadowEnabled = true;
         AutoSize = true;
+        Padding = new Padding(0, 5, 0, 5);
     }
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
-        float k = Theme.Dpi(this);
-        // Room for the handwritten title drawn at the top by the renderer.
-        Padding = new Padding(0, (int)Math.Round(38 * k), 0, (int)Math.Round(7 * k));
         roundedByDwm = Theme.Popup(Handle);
         if (roundedByDwm) { if (Region != null) Region = null; } else FitCorners();
     }
@@ -331,14 +320,6 @@ public sealed class TrayMenu : ContextMenuStrip {
             // Soft 1px outline (DWM also rounds the window corners where Windows 11 offers it).
             using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, strip.Width - 1f, strip.Height - 1f), 11f * k))
             using (var pen = new Pen(Theme.Mix(Theme.Line, Theme.Panel, 0.55f), 1f)) g.DrawPath(pen, path);
-            // Handwritten brand title: drawn here, not an item, so the menu width follows the entries only.
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            using (var font = Theme.Script(12.5f))
-            using (var ink = new SolidBrush(Theme.Ink))
-            using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                g.DrawString("Pocket Agents", font, ink, new RectangleF(8 * k, 2 * k, strip.Width - 16 * k, 32 * k), fmt);
-            using (var pen = new Pen(Theme.Mix(Theme.Line, Theme.Panel, 0.45f), 1f))
-                g.DrawLine(pen, 10 * k, 35 * k, strip.Width - 10 * k, 35 * k);
         }
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { }
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
