@@ -26,7 +26,7 @@ namespace RemoteCli {
 /// The program on the computer: a small window and a tray icon around the relay, the optional tunnel and the
 /// terminal agent. Everything it starts ends when it exits.
 public sealed partial class App : Form {
-    internal const string Version = "2.2.11";
+    internal const string Version = "2.2.12";
     // cloudflared pinned to one release, checked against the sha256 Cloudflare publishes
     // for the artifact (the digest field of the release API, cross-checked 2026-10-12).
     const string TunnelDownload = "https://github.com/cloudflare/cloudflared/releases/download/2026.10.0/cloudflared-windows-amd64.exe";
@@ -762,6 +762,41 @@ public sealed partial class App : Form {
         tunnelButton.Glyph = File.Exists(TunnelFile) ? Theme.IconRefresh : Theme.IconDownload;
         PushPairing();
     }
+    /// The tray menu, drawn like the console (theme surfaces, rounded corners, brand row and icons).
+    /// Built again whenever the palette changes so it always matches the main window.
+    void BuildTrayMenu() {
+        var menu = new TrayMenu();
+        var brand = new ToolStripMenuItem("Pocket Agents") {
+            Enabled = false, Tag = "brand", Font = Theme.Script(12.5f), ForeColor = Theme.Ink,
+            Padding = new Padding(4, 2, 10, 5),
+        };
+        menu.Items.Add(brand);
+        menu.Items.Add(new ToolStripSeparator());
+        AddTrayItem(menu, "打开桌面总控台", Theme.IconTerminal, () => OpenConsole());
+        AddTrayItem(menu, "连接与扫码设置", Theme.IconLink, () => { Go(0); Reveal(); });
+        AddTrayItem(menu, "后台设置与更新", Theme.IconGear, () => { Go(3); Reveal(); });
+        AddTrayItem(menu, "发起协作任务", Theme.IconAdd, () => OpenNewTeam());
+        AddTrayItem(menu, "复制地址", Theme.IconCopy, () => { if (address.Length > 0 && Mode != "public") try { Clipboard.SetText(address); } catch (ExternalException) { } });
+        AddTrayItem(menu, "重新连接", Theme.IconRefresh, () => Again());
+        menu.Items.Add(new ToolStripSeparator());
+        var quit = AddTrayItem(menu, "退出", Theme.IconPower, () => Quit(), Theme.Bad);
+        quit.Tag = "danger";
+        var old = tray.ContextMenuStrip;
+        tray.ContextMenuStrip = menu;
+        if (old != null) { try { old.Dispose(); } catch (Exception) { } }
+    }
+    ToolStripMenuItem AddTrayItem(TrayMenu menu, string text, string glyph, Action action, Color? ink = null) {
+        var item = new ToolStripMenuItem(text) {
+            ForeColor = ink ?? Theme.Ink,
+            Image = Theme.MenuGlyph(glyph, ink ?? Theme.Muted, 16f * Theme.Dpi(this)),
+            ImageScaling = ToolStripItemImageScaling.None,
+            Padding = new Padding(2, 3, 12, 3),
+        };
+        item.Click += (s, e) => action();
+        menu.Items.Add(item);
+        return item;
+    }
+
     // Another skin for the window that is open: every control is given the same part of the new palette.
     void Wear(string name) {
         Theme.Use(name);
@@ -772,6 +807,7 @@ public sealed partial class App : Form {
         Say(said.Length > 0 ? said : "正在启动…", trouble);
         ShowMode();
         if (desktopConsole != null && !desktopConsole.IsDisposed) desktopConsole.ApplyTheme();
+        if (tray.ContextMenuStrip != null) BuildTrayMenu();
         Invalidate(true);
     }
     Action projectsShown = () => { };
@@ -1452,15 +1488,7 @@ public sealed partial class App : Form {
         // The notification area asks for another pixel size when display scaling changes; re-bind so the icon never turns into a blank tile.
         DpiChanged += (s, e) => { try { tray.Icon = Theme.TrayIcon(e.DeviceDpiNew); } catch (Exception) { } };
         tray.DoubleClick += (s, e) => { if (CanUseDesktopConsole()) OpenConsole(); else Reveal(); };
-        tray.ContextMenuStrip = new ContextMenuStrip();
-        tray.ContextMenuStrip.Items.Add("打开桌面总控台", null, (s, e) => OpenConsole());
-        tray.ContextMenuStrip.Items.Add("连接与扫码设置", null, (s, e) => { Go(0); Reveal(); });
-        tray.ContextMenuStrip.Items.Add("后台设置与更新", null, (s, e) => { Go(3); Reveal(); });
-        tray.ContextMenuStrip.Items.Add("发起协作任务", null, (s, e) => OpenNewTeam());
-        tray.ContextMenuStrip.Items.Add("复制地址", null, (s, e) => { if (address.Length > 0 && Mode != "public") try { Clipboard.SetText(address); } catch (ExternalException) { } });
-        tray.ContextMenuStrip.Items.Add("重新连接", null, (s, e) => Again());
-        tray.ContextMenuStrip.Items.Add("-");
-        tray.ContextMenuStrip.Items.Add("退出", null, (s, e) => Quit());
+        BuildTrayMenu();
         FormClosing += (s, e) => {
             if (quitting || e.CloseReason != CloseReason.UserClosing) { Shutdown(); return; }
             e.Cancel = true; Hide();

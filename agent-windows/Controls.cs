@@ -242,11 +242,106 @@ public static class Theme {
         }
     }
 
+    /// The handwritten brand type used at the top of the tray menu (falls back to italic UI type where missing).
+    public static Font Script(float size = 12f) {
+        try {
+            var font = new Font("Segoe Script", size, FontStyle.Regular, GraphicsUnit.Point);
+            if (String.Equals(font.Name, "Segoe Script", StringComparison.OrdinalIgnoreCase)) return font;
+            font.Dispose();
+        } catch { }
+        return new Font(Family, size, FontStyle.Italic | FontStyle.Bold, GraphicsUnit.Point);
+    }
+    /// A glyph of the Windows icon font as a transparent bitmap, for a menu entry.
+    public static Bitmap MenuGlyph(string glyph, Color color, float box) {
+        int size = Math.Max(12, (int)Math.Round(box));
+        var bmp = new Bitmap(size, size);
+        using (var g = Graphics.FromImage(bmp)) {
+            Smooth(g);
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            using (var font = new Font(Icons, size * 0.84f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var brush = new SolidBrush(color))
+            using (var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString(glyph, font, brush, new RectangleF(0, 0, size, size), format);
+        }
+        return bmp;
+    }
+    /// Gives a popup window the theme border + dark shadow where Windows offers them, and rounded corners when DWM can.
+    public static bool Popup(IntPtr window) {
+        bool rounded = false;
+        try {
+            int dark = Light ? 0 : 1; DwmSetWindowAttribute(window, 20, ref dark, 4);
+            int line = Line.R | Line.G << 8 | Line.B << 16; DwmSetWindowAttribute(window, 34, ref line, 4);
+            int panel = Panel.R | Panel.G << 8 | Panel.B << 16; DwmSetWindowAttribute(window, 35, ref panel, 4);
+            int round = 2;   // DWMWCP_ROUND
+            rounded = DwmSetWindowAttribute(window, 33, ref round, 4) == 0;
+        } catch { }
+        return rounded;
+    }
     public static Button Button(string text, bool primary = false) { return new RoundButton { Text = text, Kind = primary ? ButtonKind.Primary : ButtonKind.Normal }; }
     public static Label Label(string text, Color color, Color back, float size = 0, bool bold = false) {
         var label = new Label { Text = text, ForeColor = color, BackColor = back, AutoEllipsis = true, UseMnemonic = false };
         if (size > 0 || bold) label.Font = Text(size > 0 ? size : 9f, bold);
         return label;
+    }
+}
+
+/// The tray icon's menu: the same calm surfaces as the console — rounded corners, the palette of the current
+/// theme, a handwritten brand row and a glyph beside every entry. Built again whenever the palette changes.
+public sealed class TrayMenu : ContextMenuStrip {
+    bool roundedByDwm;
+    public TrayMenu() {
+        Renderer = new TrayLook();
+        BackColor = Theme.Panel; ForeColor = Theme.Ink;
+        Font = Theme.Text(9.6f);
+        ShowImageMargin = true; ShowCheckMargin = false;
+        Padding = new Padding(0, 5, 0, 5);
+        DropShadowEnabled = true;
+    }
+    protected override void OnHandleCreated(EventArgs e) {
+        base.OnHandleCreated(e);
+        roundedByDwm = Theme.Popup(Handle);
+        if (roundedByDwm) { if (Region != null) Region = null; } else FitCorners();
+    }
+    protected override void OnSizeChanged(EventArgs e) {
+        base.OnSizeChanged(e);
+        if (!roundedByDwm) FitCorners();
+    }
+    void FitCorners() {
+        if (Width < 8 || Height < 8) return;
+        try {
+            Region old = Region;
+            using (var path = Theme.Rounded(new RectangleF(0, 0, Width, Height), 11f * Theme.Dpi(this))) Region = new Region(path);
+            if (old != null) old.Dispose();
+        } catch { }
+    }
+    sealed class TrayLook : ToolStripProfessionalRenderer {
+        public TrayLook() { RoundedEdges = false; }
+        static float K(ToolStrip strip) { return strip != null ? Theme.Dpi(strip) : 1f; }
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) {
+            using (var back = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(back, new Rectangle(Point.Empty, e.ToolStrip.Size));
+        }
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { }
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
+            if (!e.Item.Selected || !e.Item.Enabled) return;
+            if ((e.Item.Tag as string) == "brand") return;
+            Theme.Smooth(e.Graphics);
+            float k = K(e.ToolStrip);
+            Color fill = (e.Item.Tag as string) == "danger" ? Theme.Mix(Theme.Panel, Theme.Bad, 0.16f) : Theme.Hover;
+            Theme.Fill(e.Graphics, new RectangleF(6 * k, 2 * k, e.Item.Width - 12 * k, e.Item.Height - 4 * k), 8 * k, fill);
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) {
+            string tag = e.Item.Tag as string ?? "";
+            e.TextColor = tag == "brand" ? Theme.Ink : tag == "danger" ? Theme.Bad : e.Item.Enabled ? Theme.Ink : Theme.Faint;
+            base.OnRenderItemText(e);
+        }
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) {
+            float k = K(e.ToolStrip);
+            using (var pen = new Pen(Theme.Mix(Theme.Line, Theme.Panel, 0.45f), 1f)) {
+                float y = e.Item.Height / 2f + 0.5f;
+                e.Graphics.DrawLine(pen, 12 * k, y, e.Item.Width - 12 * k, y);
+            }
+        }
     }
 }
 
