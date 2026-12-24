@@ -15,6 +15,7 @@ static class DesktopDpiCheck {
     [DllImport("user32.dll")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr window);
     [DllImport("user32.dll")] static extern bool AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
 
     static readonly BindingFlags Priv = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -74,7 +75,7 @@ static class DesktopDpiCheck {
     }
 
     static int CheckDesktopConsole(string profileDir, string origin) {
-        var form = new DesktopConsole(profileDir, Rectangle.Empty, FormWindowState.Normal, null, null, null, null, null, null, null);
+        var form = new DesktopConsole(profileDir, Rectangle.Empty, FormWindowState.Normal, null, null, null, null, null, null, null, null, null);
         int result = 1;
         form.ShowInTaskbar = false;
         form.Opacity = 0;
@@ -107,6 +108,18 @@ static class DesktopDpiCheck {
                     Assert(web.Bounds == form.ClientRectangle, "WebView2 bounds did not match DesktopConsole client area");
                     Assert(Math.Abs(innerW * ratio - form.ClientSize.Width) <= 3.0, "WebView2 viewport width diverged from client area");
                 }
+                // Frameless console: no native caption, native thick frame kept, maximize fills the work area.
+                int style = GetWindowLong(form.Handle, -16);   // GWL_STYLE
+                Assert((style & 0x00C00000) == 0, "DesktopConsole still draws a native title bar");
+                Assert((style & 0x00040000) != 0, "DesktopConsole lost its native resizable frame");
+                Rectangle normalBounds = form.Bounds;
+                form.WindowState = FormWindowState.Maximized;
+                await Task.Delay(500);
+                Rectangle work = Screen.FromControl(form).WorkingArea;
+                Assert(form.ClientSize == work.Size, "Maximized DesktopConsole client did not fill the work area: " + form.ClientSize + " vs " + work.Size);
+                form.WindowState = FormWindowState.Normal;
+                await Task.Delay(500);
+                Assert(form.Bounds == normalBounds, "DesktopConsole restore did not return to its normal bounds: " + form.Bounds + " vs " + normalBounds);
                 result = 0;
             } catch (Exception err) { Console.Error.WriteLine(err); }
             finally { form.ForceClose(); }

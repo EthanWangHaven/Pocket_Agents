@@ -496,6 +496,9 @@ html[data-theme="dark"] .ft-md { background: #261d4a; color: #bca9f8; }
 .shell { --rail-width: 84px; display: flex; height: 100%; width: 100%; overflow: hidden; background: var(--bg); }
 .col-side { flex: none; min-width: 0; height: 100%; background: var(--bg); }
 .col-main { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; flex-direction: column; background: var(--chat-bg, var(--panel)); }
+.work-area { flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.work-row { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; }
+
 .col-insp { flex: none; min-width: 0; height: 100%; background: var(--panel); border-left: 1px solid var(--divider); }
 .drawer-shade { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / .32); }
 .col-insp.as-drawer {
@@ -2489,3 +2492,54 @@ html[data-skin="pond"] .pond-toggle {
   .pc-grid { grid-template-columns: 1fr; }
   .pc-add-row { grid-template-columns: 1fr; }
 }
+
+
+/* ---- Frameless desktop window chrome (WebView2 shell only; hidden in a plain browser) ---- */
+.win-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 8px 0 10px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 3000;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.win-bar .win-drag { flex: 1 1 auto; align-self: stretch; min-width: 40px; }
+.win-bar.win-bar-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10010;
+  pointer-events: none;
+}
+.win-bar.win-bar-overlay .win-drag,
+.win-bar.win-bar-overlay .win-btn { pointer-events: auto; }
+.win-acts { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.win-btn {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background-color .12s ease, color .12s ease;
+}
+.win-btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.win-btn:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.win-btn:active { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.win-btn.win-close:hover { background: #e5484d; color: #fff; }
+.win-btn.win-close:active { background: #d63d42; color: #fff; }
+html.pa-desktop .ob-screen { padding-top: 46px; }

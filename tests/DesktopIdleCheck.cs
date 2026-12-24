@@ -84,7 +84,7 @@ static class DesktopIdleCheck {
 
     internal static int Run(string origin, string id) {
         var form = new DesktopConsole(Environment.GetEnvironmentVariable("REMOTECLI_DATA"), Rectangle.Empty,
-            FormWindowState.Normal, null, null, null, null, null, null, null);
+            FormWindowState.Normal, null, null, null, null, null, null, null, null, null);
         int result = 1;
         form.Shown += async (s, e) => {
             try {

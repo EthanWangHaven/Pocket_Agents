@@ -1204,4 +1204,9 @@ export const EN: Record<string, string> = {
   "桌面端": "Desktop",
   "这轮结束后才能打开": "Available after this turn finishes",
   "导入同一段对话": "Import this same conversation",
+  "窗口控制": "Window controls",
+  "拖动窗口；双击可最大化或还原": "Drag to move; double-click to maximize or restore",
+  "最小化": "Minimize",
+  "最大化": "Maximize",
+  "向下还原": "Restore down",
 };

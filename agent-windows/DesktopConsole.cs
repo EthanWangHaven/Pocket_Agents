@@ -20,6 +20,11 @@ internal sealed class DesktopConsole : Form {
     const int LogicalDefaultWidth = 1340;
     const int LogicalDefaultHeight = 860;
     const int WM_GETMINMAXINFO = 0x0024;
+    const int WM_NCLBUTTONDOWN = 0x00A1;
+    const int HTCAPTION = 2;
+    const int WS_THICKFRAME = 0x00040000;
+    const int WS_MINIMIZEBOX = 0x00020000;
+    const int WS_MAXIMIZEBOX = 0x00010000;
     const uint MONITOR_DEFAULTTONEAREST = 2;
     const uint ABM_GETSTATE = 0x00000004;
     const uint ABM_GETTASKBARPOS = 0x00000005;
@@ -63,6 +68,8 @@ internal sealed class DesktopConsole : Form {
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
     [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     readonly string userDataDir;
     readonly Action openClassic;
@@ -87,6 +94,16 @@ internal sealed class DesktopConsole : Form {
     FormWindowState lastWindowState = FormWindowState.Normal;
     string currentOrigin = "";
     string pendingUrl = "";
+
+    protected override CreateParams CreateParams {
+        get {
+            var cp = base.CreateParams;
+            // Frameless console: the page draws its own window controls. Keep the native thick frame style so
+            // the edges still resize, and the window keeps its shadow, snap and maximize animations.
+            cp.Style |= WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+            return cp;
+        }
+    }
 
     internal static bool IsRuntimeAvailable() {
         try {
@@ -122,6 +139,7 @@ internal sealed class DesktopConsole : Form {
         saveBounds = onSaveBounds;
 
         Text = "Pocket Agents";
+        FormBorderStyle = FormBorderStyle.None;
         AutoScaleMode = AutoScaleMode.None;
         Font = Theme.Text();
         BackColor = Theme.Caption;
@@ -185,6 +203,7 @@ internal sealed class DesktopConsole : Form {
             if (WindowState != lastWindowState) {
                 lastWindowState = WindowState;
                 PersistWindowGeometry();
+                NotifyWindowState();
             }
         };
         ClientSizeChanged += (s, e) => {
@@ -194,6 +213,7 @@ internal sealed class DesktopConsole : Form {
             if (IsDisposed) return;
             Screen cur = Screen.FromControl(this);
             MinimumSize = ScaledMinimumSize(cur.WorkingArea, Math.Max(1f, e.DeviceDpiNew / 96f));
+            RefreshMaximizedBounds();
             PerformLayout();
             if (webView != null && !webView.IsDisposed) webView.Bounds = ClientRectangle;
             BeginInvoke(new Action(() => {
@@ -282,13 +302,55 @@ internal sealed class DesktopConsole : Form {
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
         Theme.Title(Handle);
+        RefreshMaximizedBounds();
     }
 
     protected override void WndProc(ref Message m) {
+        if (m.Msg == WM_GETMINMAXINFO && IsHandleCreated) RefreshMaximizedBounds();
         base.WndProc(ref m);
         if (m.Msg == WM_GETMINMAXINFO && IsHandleCreated && m.LParam != IntPtr.Zero) {
             AdjustMinMaxForAutoHideTaskbar(m.LParam);
         }
+    }
+
+    /// The hidden native frame is part of Bounds; add it to the working area so a maximized window's client
+    /// covers the screen exactly (otherwise the frame leaves a gap around a borderless window).
+    void RefreshMaximizedBounds() {
+        if (!IsHandleCreated) return;
+        try {
+            Screen screen = Screen.FromHandle(Handle);
+            Rectangle work = screen.WorkingArea;
+            int frameW = Math.Max(0, Width - ClientSize.Width);
+            int frameH = Math.Max(0, Height - ClientSize.Height);
+            MaximizedBounds = new Rectangle(work.Left - frameW / 2, work.Top - frameH / 2, work.Width + frameW, work.Height + frameH);
+        } catch { }
+    }
+
+    void ToggleMaximized() {
+        if (IsDisposed) return;
+        WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+    }
+
+    void CloseToTray() {
+        if (IsDisposed) return;
+        PersistWindowGeometry();
+        if (webView != null && !webView.IsDisposed) webView.Visible = false;
+        Hide();
+    }
+
+    void BeginWindowDrag() {
+        if (IsDisposed) return;
+        try {
+            ReleaseCapture();
+            SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
+        } catch { }
+    }
+
+    void NotifyWindowState() {
+        if (IsDisposed || !initialized || webView == null || webView.IsDisposed || webView.CoreWebView2 == null) return;
+        try {
+            webView.ExecuteScriptAsync("window.__paWindowState && window.__paWindowState(" + (WindowState == FormWindowState.Maximized ? "true" : "false") + ");");
+        } catch { }
     }
 
     void AdjustMinMaxForAutoHideTaskbar(IntPtr lParam) {
@@ -548,7 +610,11 @@ internal sealed class DesktopConsole : Form {
                     } else if (msg.StartsWith("skin:", StringComparison.Ordinal) && onSkinChanged != null) {
                         string skin = msg.Substring(5).Trim();
                         BeginInvoke(new Action(() => onSkinChanged(skin)));
-                    }
+                    } else if (msg == "win:min") BeginInvoke(new Action(() => { if (!IsDisposed) WindowState = FormWindowState.Minimized; }));
+                    else if (msg == "win:max") BeginInvoke(new Action(ToggleMaximized));
+                    else if (msg == "win:close") BeginInvoke(new Action(CloseToTray));
+                    else if (msg == "win:drag") BeginInvoke(new Action(BeginWindowDrag));
+                    else if (msg == "win:state") BeginInvoke(new Action(NotifyWindowState));
                 } catch { }
             };
 

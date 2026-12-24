@@ -41,6 +41,7 @@ import { SharedTooltipHost } from './components/SharedTooltip';
 import { TeamView } from './components/TeamView';
 import { TerminalPanel } from './components/TerminalPanel';
 import { ThreadView } from './components/ThreadView';
+import { WindowChrome } from './components/WindowChrome';
 import { notifyShellPagePainted, registerSwapSafetyProbe } from './runtime/uiPrimitives';
 import { _t, _tt } from './runtime/i18n';
 
@@ -965,10 +966,12 @@ export function App() {
     window.addEventListener('mouseup', up);
   };
 
-  if (!onboarded) return <Onboarding device={device} onDone={finishOnboarding} />;
-  if (signedIn === null) return <div class="boot">{_t("正在连接电脑…")}</div>;
+  if (!onboarded) return (<><WindowChrome overlay /><Onboarding device={device} onDone={finishOnboarding} /></>);
+  if (signedIn === null) return (<><WindowChrome overlay /><div class="boot">{_t("正在连接电脑…")}</div></>);
   if (!signedIn) {
     return (
+      <>
+      <WindowChrome overlay />
       <div class="boot">
         <form
           class="login"
@@ -1000,6 +1003,7 @@ export function App() {
           </button>
         </form>
       </div>
+      </>
     );
   }
 
@@ -1224,6 +1228,9 @@ export function App() {
       </div>
       {!sideCollapsed && <div class="col-grip" onMouseDown={(e) => dragWidth(e, 'left')} />}
 
+      <div class="work-area">
+        <WindowChrome />
+        <div class="work-row">
       <div class="col-main">
         {!current && (
           <button type="button" class="back-to-list" onClick={() => setNarrowList(true)}>
@@ -1411,6 +1418,9 @@ export function App() {
           </div>
         </>
       )}
+
+        </div>
+      </div>
 
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       {handoffThread && (
