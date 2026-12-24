@@ -26,7 +26,7 @@ namespace RemoteCli {
 /// The program on the computer: a small window and a tray icon around the relay, the optional tunnel and the
 /// terminal agent. Everything it starts ends when it exits.
 public sealed partial class App : Form {
-    internal const string Version = "2.2.12";
+    internal const string Version = "2.2.13";
     // cloudflared pinned to one release, checked against the sha256 Cloudflare publishes
     // for the artifact (the digest field of the release API, cross-checked 2026-10-12).
     const string TunnelDownload = "https://github.com/cloudflare/cloudflared/releases/download/2026.10.0/cloudflared-windows-amd64.exe";
@@ -766,12 +766,6 @@ public sealed partial class App : Form {
     /// Built again whenever the palette changes so it always matches the main window.
     void BuildTrayMenu() {
         var menu = new TrayMenu();
-        var brand = new ToolStripMenuItem("Pocket Agents") {
-            Enabled = false, Tag = "brand", Font = Theme.Script(12.5f), ForeColor = Theme.Ink,
-            Padding = new Padding(4, 2, 10, 5),
-        };
-        menu.Items.Add(brand);
-        menu.Items.Add(new ToolStripSeparator());
         AddTrayItem(menu, "打开桌面总控台", Theme.IconTerminal, () => OpenConsole());
         AddTrayItem(menu, "连接与扫码设置", Theme.IconLink, () => { Go(0); Reveal(); });
         AddTrayItem(menu, "后台设置与更新", Theme.IconGear, () => { Go(3); Reveal(); });
@@ -790,7 +784,7 @@ public sealed partial class App : Form {
             ForeColor = ink ?? Theme.Ink,
             Image = Theme.MenuGlyph(glyph, ink ?? Theme.Muted, 16f * Theme.Dpi(this)),
             ImageScaling = ToolStripItemImageScaling.None,
-            Padding = new Padding(2, 3, 12, 3),
+            Padding = new Padding(2, 3, 9, 3),
         };
         item.Click += (s, e) => action();
         menu.Items.Add(item);

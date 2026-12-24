@@ -293,12 +293,17 @@ public sealed class TrayMenu : ContextMenuStrip {
         Renderer = new TrayLook();
         BackColor = Theme.Panel; ForeColor = Theme.Ink;
         Font = Theme.Text(9.6f);
-        ShowImageMargin = true; ShowCheckMargin = false;
-        Padding = new Padding(0, 5, 0, 5);
+        // No separate icon gutter: the glyph sits right beside its label, so the menu stays narrow
+        // and the words do not sit far from the left edge.
+        ShowImageMargin = false; ShowCheckMargin = false;
         DropShadowEnabled = true;
+        AutoSize = true;
     }
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
+        float k = Theme.Dpi(this);
+        // Room for the handwritten title drawn at the top by the renderer.
+        Padding = new Padding(0, (int)Math.Round(38 * k), 0, (int)Math.Round(7 * k));
         roundedByDwm = Theme.Popup(Handle);
         if (roundedByDwm) { if (Region != null) Region = null; } else FitCorners();
     }
@@ -318,7 +323,22 @@ public sealed class TrayMenu : ContextMenuStrip {
         public TrayLook() { RoundedEdges = false; }
         static float K(ToolStrip strip) { return strip != null ? Theme.Dpi(strip) : 1f; }
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) {
-            using (var back = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(back, new Rectangle(Point.Empty, e.ToolStrip.Size));
+            var strip = e.ToolStrip;
+            var g = e.Graphics;
+            Theme.Smooth(g);
+            float k = K(strip);
+            using (var back = new SolidBrush(Theme.Panel)) g.FillRectangle(back, new Rectangle(Point.Empty, strip.Size));
+            // Soft 1px outline (DWM also rounds the window corners where Windows 11 offers it).
+            using (var path = Theme.Rounded(new RectangleF(0.5f, 0.5f, strip.Width - 1f, strip.Height - 1f), 11f * k))
+            using (var pen = new Pen(Theme.Mix(Theme.Line, Theme.Panel, 0.55f), 1f)) g.DrawPath(pen, path);
+            // Handwritten brand title: drawn here, not an item, so the menu width follows the entries only.
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using (var font = Theme.Script(12.5f))
+            using (var ink = new SolidBrush(Theme.Ink))
+            using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                g.DrawString("Pocket Agents", font, ink, new RectangleF(8 * k, 2 * k, strip.Width - 16 * k, 32 * k), fmt);
+            using (var pen = new Pen(Theme.Mix(Theme.Line, Theme.Panel, 0.45f), 1f))
+                g.DrawLine(pen, 10 * k, 35 * k, strip.Width - 10 * k, 35 * k);
         }
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { }
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
@@ -328,7 +348,7 @@ public sealed class TrayMenu : ContextMenuStrip {
             Theme.Smooth(e.Graphics);
             float k = K(e.ToolStrip);
             Color fill = (e.Item.Tag as string) == "danger" ? Theme.Mix(Theme.Panel, Theme.Bad, 0.16f) : Theme.Hover;
-            Theme.Fill(e.Graphics, new RectangleF(6 * k, 2 * k, e.Item.Width - 12 * k, e.Item.Height - 4 * k), 8 * k, fill);
+            Theme.Fill(e.Graphics, new RectangleF(5 * k, 2 * k, e.Item.Width - 10 * k, e.Item.Height - 4 * k), 7 * k, fill);
         }
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) {
             string tag = e.Item.Tag as string ?? "";
